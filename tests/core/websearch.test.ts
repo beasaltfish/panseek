@@ -69,13 +69,23 @@ describe("createWebSearch", () => {
     expect(second.state).toBe("ok");
     expect(seen.filter((u) => u.includes("duckduckgo"))).toHaveLength(1);
   });
-  it("reports rate-limited (not no-results) when every rung returns 403 or CAPTCHA HTML", async () => {
+  it("reports rate-limited (not no-results) when every rung returns 403, CAPTCHA, or Anubis challenge HTML", async () => {
     const wsCaptcha = createWebSearch({
       config: {},
       fetch: (async () => html("<html>Please complete the captcha</html>", 200)) as typeof fetch,
       pacer: { acquire: async () => {} },
     });
     expect((await wsCaptcha("q")).state).toBe("rate-limited");
+    const wsAnubis = createWebSearch({
+      config: {},
+      fetch: (async () =>
+        html(
+          '<!DOCTYPE html><script id="anubis_challenge" type="application/json">{}</script>',
+          200,
+        )) as typeof fetch,
+      pacer: { acquire: async () => {} },
+    });
+    expect((await wsAnubis("q")).state).toBe("rate-limited");
     const ws403 = createWebSearch({
       config: {},
       fetch: (async () => html("forbidden", 403)) as typeof fetch,

@@ -5,7 +5,7 @@ import type { WebResult, WebSearchOutcome } from "./types.js";
 const DEFAULT_USER_AGENT =
   "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36";
 
-const CAPTCHA_RE = /captcha|anomaly-modal|bots use duckduckgo|you have been blocked/i;
+const CAPTCHA_RE = /captcha|anomaly-modal|bots use duckduckgo|you have been blocked|anubis_challenge/i;
 const TRUTHY_FLAG_RE = /^(1|true|yes|on)$/i;
 
 type RungId = "ddg" | "startpage" | "brave-html" | "searxng";
