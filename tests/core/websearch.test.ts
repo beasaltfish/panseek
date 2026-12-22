@@ -161,4 +161,42 @@ describe("createWebSearch", () => {
     expect(new URL(seen[0] ?? "").searchParams.get("q")).toBe("site:reddit.com typescript");
     expect(res.items[0]?.url).toBe("https://www.reddit.com/r/ts/1");
   });
+  it("does not treat valid results mentioning captcha as a bot wall or block the rung", async () => {
+    const seen: string[] = [];
+    const captchaResultFixture = `<div class="result"><a class="result__a" href="//duckduckgo.com/l/?uddg=https%3A%2F%2Fexample.com%2Fhcaptcha">How hCaptcha works</a><a class="result__snippet">Comparing captcha alternatives for web forms.</a></div>`;
+    const ws = createWebSearch({
+      config: {},
+      fetch: (async (url: string) => {
+        seen.push(String(url));
+        return html(captchaResultFixture);
+      }) as typeof fetch,
+      pacer: { acquire: async () => {} },
+    });
+    const first = await ws("captcha");
+    expect(first.state).toBe("ok");
+    expect(first.items[0]?.url).toBe("https://example.com/hcaptcha");
+    const second = await ws("hcaptcha");
+    expect(second.state).toBe("ok");
+    expect(seen.filter((u) => u.includes("duckduckgo"))).toHaveLength(2);
+  });
+  it("never exceeds maxConcurrent across racing calls", async () => {
+    let active = 0;
+    let peak = 0;
+    const ws = createWebSearch({
+      config: {},
+      maxConcurrent: 2,
+      fetch: (async () => {
+        active += 1;
+        peak = Math.max(peak, active);
+        await new Promise((resolve) => setTimeout(resolve, 15));
+        active -= 1;
+        return html(ddgFixture);
+      }) as typeof fetch,
+      pacer: { acquire: async () => {} },
+    });
+    const results = await Promise.all([ws("q1"), ws("q2"), ws("q3"), ws("q4"), ws("q5"), ws("q6")]);
+    expect(results.every((r) => r.state === "ok")).toBe(true);
+    expect(peak).toBeLessThanOrEqual(2);
+    expect(active).toBe(0);
+  });
 });

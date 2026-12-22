@@ -300,7 +300,9 @@ export function createWebSearch(
     if (signal?.aborted) {
       throw createAbortError(signal);
     }
-    if (inFlight >= maxConcurrent) {
+    if (inFlight < maxConcurrent) {
+      inFlight += 1;
+    } else {
       await new Promise<void>((resolve, reject) => {
         const onRelease = () => {
           signal?.removeEventListener("abort", onAbort);
@@ -317,14 +319,14 @@ export function createWebSearch(
         signal?.addEventListener("abort", onAbort, { once: true });
       });
     }
-    inFlight += 1;
     try {
       return await fn();
     } finally {
-      inFlight -= 1;
       const next = waiters.shift();
       if (next) {
         next();
+      } else {
+        inFlight -= 1;
       }
     }
   }
@@ -414,7 +416,12 @@ export function createWebSearch(
         continue;
       }
 
-      if (rung !== "searxng" && CAPTCHA_RE.test(body)) {
+      const parsed = parseRungBody(rung, body);
+      if (parsed.items.length > 0) {
+        return { items: parsed.items.slice(0, count), state: "ok" };
+      }
+
+      if (CAPTCHA_RE.test(body)) {
         blockedRungs.add(rung);
         const detail = `${rung}: bot wall/captcha`;
         deps.log?.(`websearch: ${detail} (skipping for rest of run)`);
@@ -422,21 +429,9 @@ export function createWebSearch(
         continue;
       }
 
-      const parsed = parseRungBody(rung, body);
       if (parsed.invalidJson) {
-        if (CAPTCHA_RE.test(body)) {
-          blockedRungs.add(rung);
-          const detail = `${rung}: bot wall/captcha`;
-          deps.log?.(`websearch: ${detail} (skipping for rest of run)`);
-          outcomes.push({ kind: "rate-limited", detail });
-        } else {
-          outcomes.push({ kind: "error", detail: `${rung}: invalid JSON` });
-        }
+        outcomes.push({ kind: "error", detail: `${rung}: invalid JSON` });
         continue;
-      }
-
-      if (parsed.items.length > 0) {
-        return { items: parsed.items.slice(0, count), state: "ok" };
       }
 
       outcomes.push({ kind: "empty" });
