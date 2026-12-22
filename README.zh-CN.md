@@ -20,7 +20,7 @@
 </p>
 
 <p>
-  <a href="./README.md">English</a> · <strong>简体中文</strong>
+  <a href="./README.md">English</a> · <strong>简体中文</strong> · <a href="./README.ja.md">日本語</a> · <a href="./README.ko.md">한국어</a> · <a href="./README.es.md">Español</a>
 </p>
 
 <p>
@@ -76,7 +76,7 @@ panseek setup     # 可选交互式配置向导（仅 TTY 生效，写入 0600 �
 
 ### 1. 给你的 AI Agent 或 Shell 管道当“眼睛”
 
-直接输出干净的 Markdown 或流式 NDJSON，无缝接入 Claude Code、Codex、RAG 管道或 `jq`：
+直接输出干净的 Markdown 或流式 NDJSON，无缝接入 Claude Code、Codex、Cursor、Gemini、Antigravity、OpenClaw、Hermes、RAG 管道或 `jq`：
 
 ```bash
 # 输出带发布时间、摘要和跨源去重标记（also in ...）的 Markdown
