@@ -186,6 +186,7 @@ export async function runSearch(
       controller.abort("timeout");
     }, timeoutMs);
 
+    const execFn = deps.exec;
     const ctx: SearchContext = {
       query: options.query,
       since: options.window.since,
@@ -198,7 +199,13 @@ export async function runSearch(
       fetch: deps.fetch,
       log: safeLog,
       webSearch: (query, opts) => deps.webSearch(query, { ...opts, signal: controller.signal }),
-      exec: deps.exec,
+      exec: execFn
+        ? (cmd, args, opts) =>
+            execFn(cmd, args, {
+              ...opts,
+              signal: opts?.signal ? AbortSignal.any([controller.signal, opts.signal]) : controller.signal,
+            })
+        : undefined,
     };
 
     try {

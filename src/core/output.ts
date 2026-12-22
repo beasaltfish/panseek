@@ -59,9 +59,63 @@ function truncate(value: string, maxLength: number): string {
   return `${value.slice(0, maxLength - 1)}…`;
 }
 
-export function formatReport(report: SearchReport, format: "table" | "json"): string {
+export type OutputFormat = "table" | "md" | "json" | "ndjson";
+
+function escapeMdLinkText(value: string): string {
+  return stripAnsiAndControl(value).replace(/([\\[\]])/g, "\\$1");
+}
+
+function formatMarkdown(report: SearchReport): string {
+  const header = `# panseek: ${stripAnsiAndControl(report.query)}`;
+  const subheader = `_Window: ${report.window.since} .. ${report.window.until}_`;
+
+  if (report.results.length === 0) {
+    return [header, subheader, "", "No results."].join("\n");
+  }
+
+  const lines = [header, subheader, ""];
+  report.results.forEach((item, idx) => {
+    const title = escapeMdLinkText(item.title);
+    const url = stripAnsiAndControl(item.url);
+    const source = stripAnsiAndControl(item.source);
+    const alsoIn =
+      item.alsoSeenIn && item.alsoSeenIn.length > 0
+        ? `, also in ${item.alsoSeenIn.map((s) => stripAnsiAndControl(s)).join(", ")}`
+        : "";
+    lines.push(`${idx + 1}. **[${title}](${url})** (${source}${alsoIn})`);
+
+    const date = item.publishedAt ? stripAnsiAndControl(item.publishedAt) : "";
+    const snippet = item.snippet ? stripAnsiAndControl(item.snippet) : "";
+    const detail = [date, snippet].filter(Boolean).join(" — ");
+    if (detail) {
+      lines.push(`   ${detail}`);
+    }
+  });
+
+  return lines.join("\n");
+}
+
+export function formatReport(report: SearchReport, format: OutputFormat): string {
   if (format === "json") {
     return JSON.stringify(report, null, 2);
+  }
+
+  if (format === "ndjson") {
+    return [
+      ...report.results.map((r) => JSON.stringify(r)),
+      JSON.stringify({
+        _meta: {
+          query: report.query,
+          window: report.window,
+          sources: report.sources,
+          meta: report.meta,
+        },
+      }),
+    ].join("\n");
+  }
+
+  if (format === "md") {
+    return formatMarkdown(report);
   }
 
   if (report.results.length === 0) {

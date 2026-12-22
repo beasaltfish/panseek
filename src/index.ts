@@ -23,6 +23,7 @@ import type {
   Window,
 } from "./core/index.js";
 import { makeHasBinary } from "./platform/binaries.js";
+import { makeExec } from "./platform/exec.js";
 import { loadNodeConfig } from "./platform/node-config.js";
 
 export type {
@@ -56,5 +57,6 @@ export async function search(options: SearchOptions, runtime?: SearchRuntime): P
     configLayers: runtime?.configLayers ?? loaded?.envLayers,
     appConfig: runtime?.appConfig ?? loaded?.appConfig,
     hasBinary: runtime?.hasBinary ?? makeHasBinary(runtime?.env),
+    exec: runtime?.exec ?? makeExec(),
   });
 }

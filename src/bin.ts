@@ -4,6 +4,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import { type CliPlatform, runCli } from "./cli.js";
 import { VERSION } from "./core/config.js";
 import { makeHasBinary } from "./platform/binaries.js";
+import { makeExec } from "./platform/exec.js";
 import { loadNodeConfig } from "./platform/node-config.js";
 
 const platform: CliPlatform = {
@@ -16,6 +17,7 @@ const platform: CliPlatform = {
     process.stderr.write(chunk);
   },
   hasBinary: makeHasBinary(),
+  exec: makeExec(),
   loadNodeConfig: () => loadNodeConfig(),
   writeFile: (path, data) => {
     writeFileSync(path, data, "utf8");

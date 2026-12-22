@@ -69,7 +69,7 @@ export interface SearchContext {
   exec?: (
     cmd: string,
     args: string[],
-    opts?: { timeoutMs?: number },
+    opts?: { timeoutMs?: number; signal?: AbortSignal },
   ) => Promise<{ stdout: string; stderr: string; code: number }>;
 }
 

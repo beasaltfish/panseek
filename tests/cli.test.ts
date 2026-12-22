@@ -372,4 +372,44 @@ describe("runCli", () => {
     const p = makePlatform({ adapters: [noRes, fail] });
     expect(await runCli(["q", "--sources", "a,b", "--format", "json"], p.platform)).toBe(0);
   });
+
+  it("supports --format md with markdown stdout and status summary on stderr", async () => {
+    const a: Adapter = {
+      name: "a",
+      displayName: "A",
+      description: "a",
+      tier: 0,
+      requirements: {},
+      search: async () => ({
+        items: [{ source: "a", id: "1", url: "https://a.test", title: "Hello", snippet: "world" }],
+        status: { source: "a", state: "ok", attempted: true },
+      }),
+    };
+    const p = makePlatform({ adapters: [a] });
+    expect(await runCli(["q", "--sources", "a", "--format", "md"], p.platform)).toBe(0);
+    expect(p.getOut()).toContain("# panseek: q");
+    expect(p.getOut()).toContain("[Hello](https://a.test)");
+    expect(p.getErr()).toContain("sources: a ok (1)");
+  });
+
+  it("supports --format ndjson with valid NDJSON stdout and empty stderr", async () => {
+    const a: Adapter = {
+      name: "a",
+      displayName: "A",
+      description: "a",
+      tier: 0,
+      requirements: {},
+      search: async () => ({
+        items: [{ source: "a", id: "1", url: "https://a.test", title: "Hello", snippet: "world" }],
+        status: { source: "a", state: "ok", attempted: true },
+      }),
+    };
+    const p = makePlatform({ adapters: [a] });
+    expect(await runCli(["q", "--sources", "a", "--format", "ndjson"], p.platform)).toBe(0);
+    const lines = p.getOut().trim().split("\n");
+    expect(lines).toHaveLength(2);
+    expect(JSON.parse(lines[0] ?? "")).toMatchObject({ source: "a", title: "Hello" });
+    expect(JSON.parse(lines[1] ?? "")).toHaveProperty("_meta");
+    expect(p.getErr()).toBe("");
+  });
 });

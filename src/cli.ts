@@ -1,7 +1,7 @@
 import { Command, CommanderError } from "commander";
 import { builtInAdapters } from "./adapters/index.js";
 import { type ConfigLayer, mergeConfig, redact } from "./core/config.js";
-import { formatReport, formatStatusSummary } from "./core/output.js";
+import { type OutputFormat, formatReport, formatStatusSummary } from "./core/output.js";
 import {
   type AdapterRegistry,
   type ReadinessProbe,
@@ -10,7 +10,7 @@ import {
   describeMissing,
 } from "./core/registry.js";
 import { runSearch } from "./core/runner.js";
-import type { Adapter, AppConfig, Depth, ServiceRequirement } from "./core/types.js";
+import type { Adapter, AppConfig, Depth, SearchContext, ServiceRequirement } from "./core/types.js";
 import { createWebSearch } from "./core/websearch.js";
 import { WindowError, resolveWindow } from "./core/window.js";
 
@@ -29,10 +29,9 @@ export interface CliPlatform {
   now?: () => Date;
   version: string;
   sleep?: (ms: number, signal?: AbortSignal) => Promise<void>;
+  exec?: SearchContext["exec"];
   adapters?: Adapter[]; // test override; default builtInAdapters
 }
-
-type OutputFormat = "table" | "json";
 
 interface SearchCliOptions {
   sources?: string;
@@ -50,7 +49,7 @@ interface SearchCliOptions {
 
 const POSITIVE_INT_RE = /^[1-9]\d*$/;
 const VALID_DEPTHS = new Set<string>(["quick", "default", "deep"]);
-const VALID_FORMATS = new Set<string>(["table", "json"]);
+const VALID_FORMATS = new Set<string>(["table", "md", "json", "ndjson"]);
 const SUCCESS_STATES = new Set(["ok", "no-results", "partial"]);
 const NO_READY_SOURCES_MSG = 'No ready sources; run "panseek sources" to see requirements';
 
@@ -248,7 +247,7 @@ export async function runCli(argv: string[], platform: CliPlatform): Promise<num
     .option("--to <date>", "End date (YYYY-MM-DD, UTC)")
     .option("--limit <n>", "Maximum results per source")
     .option("--depth <level>", "Search depth (quick, default, deep)", "default")
-    .option("--format <format>", "Output format (table, json)", "table")
+    .option("--format <format>", "Output format (table, md, json, ndjson)", "table")
     .option("--output <file>", "Write formatted report to file instead of stdout")
     .option("--timeout <seconds>", "Per-adapter timeout in seconds")
     .option("--concurrency <n>", "Maximum concurrent adapters")
@@ -278,7 +277,7 @@ export async function runCli(argv: string[], platform: CliPlatform): Promise<num
       const depth = options.depth as Depth;
 
       if (!VALID_FORMATS.has(options.format)) {
-        fail(2, `Invalid --format value "${options.format}": expected table or json`);
+        fail(2, `Invalid --format value "${options.format}": expected table, md, json, or ndjson`);
         return;
       }
       const format = options.format as OutputFormat;
@@ -355,6 +354,7 @@ export async function runCli(argv: string[], platform: CliPlatform): Promise<num
             sleep: platform.sleep,
             log: verboseLog,
           }),
+          exec: platform.exec,
           log: verboseLog,
           version: platform.version,
           now: platform.now,
@@ -384,7 +384,7 @@ export async function runCli(argv: string[], platform: CliPlatform): Promise<num
         platform.writeOut(formatted);
       }
 
-      if (format === "table") {
+      if (format === "table" || format === "md") {
         platform.writeErr(`${redact(formatStatusSummary(report), config)}\n`);
       }
 

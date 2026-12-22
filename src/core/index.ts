@@ -64,6 +64,7 @@ export interface SearchRuntime {
   appConfig?: AppConfig;
   adapters?: Adapter[];
   webSearch?: Parameters<typeof runSearch>[2]["webSearch"];
+  exec?: SearchContext["exec"];
   version?: string;
   log?: (msg: string) => void;
 }
@@ -155,6 +156,7 @@ export async function search(options: SearchOptions, runtime?: SearchRuntime): P
       config,
       fetch: fetchFn,
       webSearch,
+      exec: runtime?.exec,
       log,
       version: runtime?.version ?? VERSION,
       now,
