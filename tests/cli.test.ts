@@ -679,4 +679,89 @@ describe("runCli", () => {
     expect(await runCli(["sources"], pDup.platform)).toBe(2);
     expect(pDup.getErr()).toContain("Duplicate adapter name");
   });
+
+  it("setup runs non-interactively on non-TTY and exits 0 with env hints", async () => {
+    const bsky: Adapter = {
+      name: "bluesky",
+      displayName: "Bluesky",
+      description: "Bluesky search",
+      tier: 1,
+      requirements: { anyOf: [{ env: ["BSKY_HANDLE", "BSKY_APP_PASSWORD"] }] },
+      search: async () => ({
+        items: [],
+        status: { source: "bluesky", state: "no-results", attempted: true },
+      }),
+    };
+    const saveEnv = () => {
+      throw new Error("must not save on non-TTY");
+    };
+    const p = makePlatform({
+      adapters: [bsky],
+      configDir: () => "/home/dev/.config/panseek",
+      saveEnv,
+    });
+    expect(await runCli(["setup"], p.platform)).toBe(0);
+    expect(p.getOut()).toContain("/home/dev/.config/panseek/.env");
+    expect(p.getOut()).toContain("BSKY_HANDLE");
+    expect(p.getOut()).toContain("BSKY_APP_PASSWORD");
+  });
+
+  it("auth bluesky runs interactive wizard via mock wizardIO and saves env", async () => {
+    const secretPw = "bsky-cli-secret-pw-999";
+    const saved: Array<{ path: string; updates: Record<string, string> }> = [];
+    const bsky: Adapter = {
+      name: "bluesky",
+      aliases: ["bsky"],
+      displayName: "Bluesky",
+      description: "Bluesky search",
+      tier: 1,
+      requirements: { anyOf: [{ env: ["BSKY_HANDLE", "BSKY_APP_PASSWORD"] }] },
+      search: async () => ({
+        items: [],
+        status: { source: "bluesky", state: "no-results", attempted: true },
+      }),
+    };
+    const prompts = ["alice.bsky.social"];
+    const secrets = [secretPw];
+    let wizardOut = "";
+    let wizardErr = "";
+    const p = makePlatform({
+      adapters: [bsky],
+      configDir: () => "/home/dev/.config/panseek",
+      fetch: (async () =>
+        new Response(JSON.stringify({ accessJwt: "jwt-ok" }), { status: 200 })) as typeof fetch,
+      saveEnv: (path, updates) => {
+        saved.push({ path, updates });
+      },
+      wizardIO: {
+        isTTY: true,
+        prompt: async () => prompts.shift() ?? "",
+        promptSecret: async () => secrets.shift() ?? "",
+        confirm: async () => false,
+        writeOut: (msg) => {
+          wizardOut += msg;
+        },
+        writeErr: (msg) => {
+          wizardErr += msg;
+        },
+      },
+    });
+    expect(await runCli(["auth", "bluesky"], p.platform)).toBe(0);
+    expect(saved).toEqual([
+      {
+        path: "/home/dev/.config/panseek/.env",
+        updates: { BSKY_HANDLE: "alice.bsky.social", BSKY_APP_PASSWORD: secretPw },
+      },
+    ]);
+    expect(wizardOut).not.toContain(secretPw);
+    expect(wizardErr).not.toContain(secretPw);
+    expect(p.getOut()).not.toContain(secretPw);
+    expect(p.getErr()).not.toContain(secretPw);
+  });
+
+  it("auth unknown exits 2", async () => {
+    const p = makePlatform({ adapters: noNetworkAdapters });
+    expect(await runCli(["auth", "unknown"], p.platform)).toBe(2);
+    expect(p.getErr()).toContain("unknown");
+  });
 });

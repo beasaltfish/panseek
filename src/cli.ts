@@ -13,6 +13,7 @@ import { runSearch } from "./core/runner.js";
 import type { Adapter, AppConfig, Depth, SearchContext, ServiceRequirement } from "./core/types.js";
 import { createWebSearch } from "./core/websearch.js";
 import { WindowError, resolveWindow } from "./core/window.js";
+import { type WizardIO, runSetupWizard } from "./core/wizard.js";
 
 export interface CliPlatform {
   env: Record<string, string | undefined>;
@@ -36,6 +37,8 @@ export interface CliPlatform {
   scaffoldAdapter?: (name: string) => { createdFiles: string[] };
   fileExists?: (path: string) => boolean;
   nodeVersion?: string;
+  wizardIO?: WizardIO;
+  saveEnv?: (envFilePath: string, updates: Record<string, string>) => void;
   adapters?: Adapter[]; // test override; default builtInAdapters
 }
 
@@ -236,6 +239,80 @@ function resolveServiceUrl(service: ServiceRequirement, config: Record<string, s
   return override && override.length > 0 ? override : service.defaultUrl;
 }
 
+function resolveConfigPaths(platform: CliPlatform): {
+  rawConfigDir: string;
+  envPath: string;
+  configPath: string;
+} {
+  const rawConfigDir = platform.configDir?.() ?? "~/.config/panseek";
+  const normalizedDir = rawConfigDir.replace(/[\\/]+$/, "");
+  return {
+    rawConfigDir,
+    envPath: `${normalizedDir}/.env`,
+    configPath: `${normalizedDir}/config.json`,
+  };
+}
+
+function makeNonTtyWizardIO(platform: CliPlatform): WizardIO {
+  return {
+    isTTY: false,
+    prompt: async () => {
+      throw new Error("Interactive prompt unavailable in non-TTY mode");
+    },
+    promptSecret: async () => {
+      throw new Error("Interactive prompt unavailable in non-TTY mode");
+    },
+    confirm: async () => {
+      throw new Error("Interactive prompt unavailable in non-TTY mode");
+    },
+    writeOut: platform.writeOut,
+    writeErr: platform.writeErr,
+  };
+}
+
+async function runWizardCommand(
+  opts: { sources?: string[]; singleSource?: string },
+  platform: CliPlatform,
+): Promise<number> {
+  const loaded = loadConfig(platform);
+  if (!loaded.ok) {
+    platform.writeErr(`${loaded.error}\n`);
+    return 2;
+  }
+  const { config, appConfig } = loaded;
+
+  const regResult = await loadRegistry(platform, appConfig, config);
+  if (!regResult.ok) {
+    platform.writeErr(`${regResult.error}\n`);
+    return 2;
+  }
+
+  const wizardIO = platform.wizardIO ?? makeNonTtyWizardIO(platform);
+  if (wizardIO.isTTY && !platform.saveEnv) {
+    platform.writeErr("Saving credentials to .env is not supported in this runtime\n");
+    return 2;
+  }
+
+  const { envPath } = resolveConfigPaths(platform);
+  const saveEnv = (updates: Record<string, string>) => {
+    platform.saveEnv?.(envPath, updates);
+  };
+
+  return runSetupWizard(opts, {
+    io: wizardIO,
+    config,
+    fetch: platform.fetch,
+    envFilePath: envPath,
+    saveEnv,
+    registry: regResult.registry,
+    probe: {
+      config,
+      hasBinary: platform.hasBinary,
+      hasService: platform.hasService,
+    },
+  });
+}
+
 function formatDoctorText(report: {
   version: string;
   nodeVersion: string;
@@ -371,10 +448,7 @@ export async function runCli(argv: string[], platform: CliPlatform): Promise<num
       }
       const { registry, configuredPlugins, loadedPlugins } = regResult;
 
-      const rawConfigDir = platform.configDir?.() ?? "~/.config/panseek";
-      const normalizedDir = rawConfigDir.replace(/[\\/]+$/, "");
-      const envPath = `${normalizedDir}/.env`;
-      const configPath = `${normalizedDir}/config.json`;
+      const { rawConfigDir, envPath, configPath } = resolveConfigPaths(platform);
       const exists = platform.fileExists ?? (() => false);
 
       const configuredKeys = PAID_WEB_KEYS.filter((key) => {
@@ -466,6 +540,34 @@ export async function runCli(argv: string[], platform: CliPlatform): Promise<num
         platform.writeOut(formatDoctorText(report));
       }
       exitCode = 0;
+    });
+
+  program
+    .command("setup")
+    .description("Interactively configure credentials for optional sources (TTY only)")
+    .option("--sources <list>", "Comma-separated list of sources to configure")
+    .action(async (options: { sources?: string }) => {
+      let sources: string[] | undefined;
+      if (options.sources !== undefined) {
+        sources = options.sources
+          .split(",")
+          .map((part) => part.trim())
+          .filter((part) => part.length > 0);
+        if (sources.length === 0) {
+          platform.writeErr("Option --sources must list at least one source\n");
+          exitCode = 2;
+          return;
+        }
+      }
+      exitCode = await runWizardCommand({ sources }, platform);
+    });
+
+  program
+    .command("auth")
+    .argument("<source>", "Source name or alias to configure")
+    .description("Interactively configure credentials for one source (TTY only)")
+    .action(async (source: string) => {
+      exitCode = await runWizardCommand({ singleSource: source }, platform);
     });
 
   const adapterCmd = program.command("adapter").description("Adapter development helpers");
