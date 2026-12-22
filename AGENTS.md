@@ -2,6 +2,7 @@
 
 ## Commands
 - `pnpm build` — build `dist/` with `tsup` (`index.js`, `core/index.js`, `bin.js`, and `.d.ts` for library entries only)
+- `pnpm check:edge` — run `node scripts/check-edge.mjs` to verify `dist/core` has zero `node:*` or full `cheerio` imports
 - `pnpm test` — run `vitest run` (fixture-based, excludes `tests/live/**`, no live network in CI)
 - `pnpm test:live` — run manual opt-in live smoke tests (`vitest run --config vitest.live.config.ts`)
 - `pnpm typecheck` — run `tsc --noEmit`
@@ -19,6 +20,10 @@
   - Tier 1 (1): `bluesky/`
   - Tier 2 (3): `x/`, `tiktok/`, `xiaohongshu/`
 - `tests/` — Vitest unit, fixture, contract, CLI, and runtime-boundary tests (`tests/core/boundary.test.ts`); opt-in live checks live under `tests/live/`
+- `scripts/check-edge.mjs` — verifies `dist/core/index.js` and its relative import closure contain no `node:*` or full `cheerio` imports
+- `.github/workflows/` — GitHub Actions CI (`ci.yml`) and npm Trusted Publishing release (`release.yml`) workflows
+- `CONTRIBUTING.md` — contributor guide, adapter walkthrough, and PR checklist
+- `CHANGELOG.md` — Keep a Changelog release notes
 
 ## Invariants
 - Runtime: Node >= 20, ESM, TypeScript strict (`noUncheckedIndexedAccess: true`). Use `.js` suffix on relative imports.
