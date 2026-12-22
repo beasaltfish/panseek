@@ -1,0 +1,405 @@
+import { Command, CommanderError } from "commander";
+import { builtInAdapters } from "./adapters/index.js";
+import { type ConfigLayer, mergeConfig, redact } from "./core/config.js";
+import { formatReport, formatStatusSummary } from "./core/output.js";
+import {
+  type AdapterRegistry,
+  type ReadinessProbe,
+  checkReadiness,
+  createRegistry,
+  describeMissing,
+} from "./core/registry.js";
+import { runSearch } from "./core/runner.js";
+import type { Adapter, AppConfig, Depth, ServiceRequirement } from "./core/types.js";
+import { createWebSearch } from "./core/websearch.js";
+import { WindowError, resolveWindow } from "./core/window.js";
+
+export interface CliPlatform {
+  env: Record<string, string | undefined>;
+  fetch: typeof fetch;
+  writeOut: (chunk: string) => void;
+  writeErr: (chunk: string) => void;
+  hasBinary: (name: string) => boolean;
+  hasService?: (
+    service: ServiceRequirement,
+    config: Record<string, string | undefined>,
+  ) => Promise<boolean> | boolean;
+  loadNodeConfig?: () => { envLayers: ConfigLayer[]; appConfig: AppConfig };
+  writeFile?: (path: string, data: string) => void;
+  now?: () => Date;
+  version: string;
+  sleep?: (ms: number, signal?: AbortSignal) => Promise<void>;
+  adapters?: Adapter[]; // test override; default builtInAdapters
+}
+
+type OutputFormat = "table" | "json";
+
+interface SearchCliOptions {
+  sources?: string;
+  days?: string;
+  from?: string;
+  to?: string;
+  limit?: string;
+  depth: string;
+  format: string;
+  output?: string;
+  timeout?: string;
+  concurrency?: string;
+  verbose?: boolean;
+}
+
+const POSITIVE_INT_RE = /^[1-9]\d*$/;
+const VALID_DEPTHS = new Set<string>(["quick", "default", "deep"]);
+const VALID_FORMATS = new Set<string>(["table", "json"]);
+const SUCCESS_STATES = new Set(["ok", "no-results", "partial"]);
+const NO_READY_SOURCES_MSG = 'No ready sources; run "panseek sources" to see requirements';
+
+function errorMessage(err: unknown): string {
+  return err instanceof Error ? err.message : String(err);
+}
+
+function parsePositiveIntFlag(
+  raw: string | undefined,
+  flag: string,
+): { ok: true; value: number | undefined } | { ok: false; error: string } {
+  if (raw === undefined) {
+    return { ok: true, value: undefined };
+  }
+  if (!POSITIVE_INT_RE.test(raw)) {
+    return { ok: false, error: `Invalid ${flag} value "${raw}": expected a positive integer` };
+  }
+  const value = Number(raw);
+  if (!Number.isSafeInteger(value) || value < 1) {
+    return { ok: false, error: `Invalid ${flag} value "${raw}": expected a positive integer` };
+  }
+  return { ok: true, value };
+}
+
+function loadConfig(
+  platform: CliPlatform,
+):
+  | { ok: true; config: Record<string, string | undefined>; appConfig: AppConfig }
+  | { ok: false; error: string } {
+  try {
+    const loaded = platform.loadNodeConfig?.() ?? {
+      envLayers: [{ name: "env", values: platform.env }],
+      appConfig: {},
+    };
+    return {
+      ok: true,
+      config: mergeConfig(loaded.envLayers),
+      appConfig: loaded.appConfig,
+    };
+  } catch (err) {
+    return { ok: false, error: redact(errorMessage(err), platform.env) };
+  }
+}
+
+function resolveSourceTimeoutsMs(
+  timeouts: Record<string, number> | undefined,
+  registry: AdapterRegistry,
+): Record<string, number> | undefined {
+  if (!timeouts) {
+    return undefined;
+  }
+  const resolved: Record<string, number> = {};
+  const entries = Object.entries(timeouts);
+  for (const [key, seconds] of entries) {
+    const canonical = registry.resolveName(key);
+    if (canonical !== key.trim().toLowerCase()) {
+      resolved[canonical] = seconds * 1000;
+    }
+  }
+  for (const [key, seconds] of entries) {
+    const canonical = registry.resolveName(key);
+    if (canonical === key.trim().toLowerCase()) {
+      resolved[canonical] = seconds * 1000;
+    }
+  }
+  return resolved;
+}
+
+function resolveExplicitSources(
+  rawNames: string[],
+  registry: AdapterRegistry,
+): { ok: true; sources: string[] } | { ok: false; code: 2; error: string } {
+  const known = registry
+    .list()
+    .map((adapter) => adapter.name)
+    .join(", ");
+  const seen = new Set<string>();
+  const resolved: string[] = [];
+
+  for (const raw of rawNames) {
+    const name = registry.resolveName(raw);
+    if (!registry.get(name)) {
+      const list = known.length > 0 ? known : "none";
+      return {
+        ok: false,
+        code: 2,
+        error: `Unknown source "${raw}". Known sources: ${list}`,
+      };
+    }
+    if (!seen.has(name)) {
+      seen.add(name);
+      resolved.push(name);
+    }
+  }
+
+  return { ok: true, sources: resolved };
+}
+
+async function resolveRequestedSources(
+  rawSourcesOption: string | undefined,
+  appConfig: AppConfig,
+  registry: AdapterRegistry,
+  probe: ReadinessProbe,
+): Promise<{ ok: true; sources: string[] } | { ok: false; code: 2 | 3; error: string }> {
+  if (rawSourcesOption !== undefined) {
+    const names = rawSourcesOption
+      .split(",")
+      .map((part) => part.trim())
+      .filter((part) => part.length > 0);
+    if (names.length === 0) {
+      return { ok: false, code: 2, error: "Option --sources must list at least one source" };
+    }
+    return resolveExplicitSources(names, registry);
+  }
+
+  if (appConfig.defaultSources !== undefined) {
+    if (appConfig.defaultSources.length === 0) {
+      return { ok: false, code: 3, error: NO_READY_SOURCES_MSG };
+    }
+    return resolveExplicitSources(appConfig.defaultSources, registry);
+  }
+
+  const ready: string[] = [];
+  for (const adapter of registry.list()) {
+    const readiness = await checkReadiness(adapter, probe);
+    if (readiness.ready) {
+      ready.push(adapter.name);
+    }
+  }
+  if (ready.length === 0) {
+    return { ok: false, code: 3, error: NO_READY_SOURCES_MSG };
+  }
+  return { ok: true, sources: ready };
+}
+
+export async function runCli(argv: string[], platform: CliPlatform): Promise<number> {
+  const registry = createRegistry(platform.adapters ?? builtInAdapters);
+  let exitCode = 0;
+
+  const program = new Command("panseek")
+    .description("Search many platforms in one call.")
+    .version(platform.version)
+    .exitOverride()
+    .configureOutput({
+      writeOut: platform.writeOut,
+      writeErr: platform.writeErr,
+    });
+
+  program
+    .command("sources")
+    .description("List available sources and their readiness")
+    .option("--json", "Output sources as JSON")
+    .action(async (options: { json?: boolean }) => {
+      const loaded = loadConfig(platform);
+      if (!loaded.ok) {
+        platform.writeErr(`${loaded.error}\n`);
+        exitCode = 2;
+        return;
+      }
+
+      const probe: ReadinessProbe = {
+        config: loaded.config,
+        hasBinary: platform.hasBinary,
+        hasService: platform.hasService,
+      };
+
+      const rows = [];
+      for (const adapter of registry.list()) {
+        const readiness = await checkReadiness(adapter, probe);
+        rows.push({
+          name: adapter.name,
+          displayName: adapter.displayName,
+          description: adapter.description,
+          tier: adapter.tier,
+          ready: readiness.ready,
+          detail: describeMissing(readiness),
+        });
+      }
+
+      if (options.json) {
+        platform.writeOut(`${JSON.stringify(rows, null, 2)}\n`);
+      } else {
+        for (const row of rows) {
+          platform.writeOut(`${row.name}  tier ${row.tier}  ${row.ready ? "ready" : row.detail}\n`);
+        }
+      }
+      exitCode = 0;
+    });
+
+  program
+    .argument("[query]", "Search query")
+    .option("--sources <list>", "Comma-separated list of sources")
+    .option("--days <n>", "Look back N days (UTC)")
+    .option("--from <date>", "Start date (YYYY-MM-DD, UTC)")
+    .option("--to <date>", "End date (YYYY-MM-DD, UTC)")
+    .option("--limit <n>", "Maximum results per source")
+    .option("--depth <level>", "Search depth (quick, default, deep)", "default")
+    .option("--format <format>", "Output format (table, json)", "table")
+    .option("--output <file>", "Write formatted report to file instead of stdout")
+    .option("--timeout <seconds>", "Per-adapter timeout in seconds")
+    .option("--concurrency <n>", "Maximum concurrent adapters")
+    .option("--verbose", "Write diagnostic logs to stderr")
+    .action(async (query: string | undefined, options: SearchCliOptions) => {
+      const loaded = loadConfig(platform);
+      if (!loaded.ok) {
+        platform.writeErr(`${loaded.error}\n`);
+        exitCode = 2;
+        return;
+      }
+      const { config, appConfig } = loaded;
+      const fail = (code: 2 | 3, msg: string) => {
+        platform.writeErr(`${redact(msg, config)}\n`);
+        exitCode = code;
+      };
+
+      if (!query || !query.trim()) {
+        fail(2, "Missing required query argument");
+        return;
+      }
+
+      if (!VALID_DEPTHS.has(options.depth)) {
+        fail(2, `Invalid --depth value "${options.depth}": expected quick, default, or deep`);
+        return;
+      }
+      const depth = options.depth as Depth;
+
+      if (!VALID_FORMATS.has(options.format)) {
+        fail(2, `Invalid --format value "${options.format}": expected table or json`);
+        return;
+      }
+      const format = options.format as OutputFormat;
+
+      const daysParsed = parsePositiveIntFlag(options.days, "--days");
+      if (!daysParsed.ok) {
+        fail(2, daysParsed.error);
+        return;
+      }
+      const limitParsed = parsePositiveIntFlag(options.limit, "--limit");
+      if (!limitParsed.ok) {
+        fail(2, limitParsed.error);
+        return;
+      }
+      const timeoutParsed = parsePositiveIntFlag(options.timeout, "--timeout");
+      if (!timeoutParsed.ok) {
+        fail(2, timeoutParsed.error);
+        return;
+      }
+      const concurrencyParsed = parsePositiveIntFlag(options.concurrency, "--concurrency");
+      if (!concurrencyParsed.ok) {
+        fail(2, concurrencyParsed.error);
+        return;
+      }
+
+      let timeWindow: { since: string; until: string };
+      try {
+        timeWindow = resolveWindow(
+          { days: daysParsed.value, from: options.from, to: options.to },
+          platform.now?.() ?? new Date(),
+        );
+      } catch (err) {
+        if (err instanceof WindowError) {
+          fail(2, err.message);
+          return;
+        }
+        throw err;
+      }
+
+      const sourcesResult = await resolveRequestedSources(options.sources, appConfig, registry, {
+        config,
+        hasBinary: platform.hasBinary,
+        hasService: platform.hasService,
+      });
+      if (!sourcesResult.ok) {
+        fail(sourcesResult.code, sourcesResult.error);
+        return;
+      }
+
+      const verboseLog = options.verbose
+        ? (msg: string) => {
+            platform.writeErr(`${redact(msg, config)}\n`);
+          }
+        : () => {};
+
+      const report = await runSearch(
+        registry,
+        {
+          query,
+          window: timeWindow,
+          sources: sourcesResult.sources,
+          limit: limitParsed.value,
+          depth,
+          timeoutMs: timeoutParsed.value !== undefined ? timeoutParsed.value * 1000 : undefined,
+          sourceTimeoutsMs: resolveSourceTimeoutsMs(appConfig.timeouts, registry),
+          concurrency: concurrencyParsed.value,
+        },
+        {
+          config,
+          fetch: platform.fetch,
+          webSearch: createWebSearch({
+            config,
+            fetch: platform.fetch,
+            sleep: platform.sleep,
+            log: verboseLog,
+          }),
+          log: verboseLog,
+          version: platform.version,
+          now: platform.now,
+          hasBinary: platform.hasBinary,
+          hasService: platform.hasService,
+        },
+      );
+
+      const formatted = `${formatReport(report, format)}\n`;
+
+      if (options.output !== undefined) {
+        if (!options.output) {
+          fail(2, "Option --output requires a non-empty file path");
+          return;
+        }
+        if (!platform.writeFile) {
+          fail(2, "Option --output is not supported in this runtime");
+          return;
+        }
+        try {
+          platform.writeFile(options.output, formatted);
+        } catch (err) {
+          fail(2, `Failed to write output file "${options.output}": ${errorMessage(err)}`);
+          return;
+        }
+      } else {
+        platform.writeOut(formatted);
+      }
+
+      if (format === "table") {
+        platform.writeErr(`${redact(formatStatusSummary(report), config)}\n`);
+      }
+
+      const anySuccess = Object.values(report.sources).some((status) => SUCCESS_STATES.has(status.state));
+      exitCode = anySuccess ? 0 : 3;
+    });
+
+  try {
+    await program.parseAsync(argv, { from: "user" });
+  } catch (err) {
+    if (err instanceof CommanderError) {
+      return err.exitCode === 0 ? 0 : 2;
+    }
+    throw err;
+  }
+
+  return exitCode;
+}
