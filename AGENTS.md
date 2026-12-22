@@ -2,7 +2,8 @@
 
 ## Commands
 - `pnpm build` — build `dist/` with `tsup` (`index.js`, `core/index.js`, `bin.js`, and `.d.ts` for library entries only)
-- `pnpm test` — run `vitest run` (fixture-based, no live network in CI)
+- `pnpm test` — run `vitest run` (fixture-based, excludes `tests/live/**`, no live network in CI)
+- `pnpm test:live` — run manual opt-in live smoke tests (`vitest run --config vitest.live.config.ts`)
 - `pnpm typecheck` — run `tsc --noEmit`
 - `pnpm lint` — run `biome check .` (run `pnpm format` first if needed)
 - `pnpm format` — run `biome format --write .`
@@ -11,10 +12,10 @@
 - `src/index.ts` — Node default library entry (`panseek`), loads `~/.config/panseek` config and PATH binary probe when omitted
 - `src/bin.ts` — CLI executable entry (`#!/usr/bin/env node`), wires real Node `CliPlatform` into `runCli`
 - `src/cli.ts` — testable CLI command, flag parsing, exit-code, and output logic
-- `src/core/` — runtime-agnostic core (`index.ts`, `types.ts`, `window.ts`, `config.ts`, `registry.ts`, `runner.ts`, `pacing.ts`, `websearch.ts`, `normalize.ts`, `rank.ts`, `output.ts`)
-- `src/platform/` — Node-only helpers (`node-config.ts`, `binaries.ts`)
-- `src/adapters/` — built-in adapters (`web/`, `hackernews/`, registered in `index.ts`)
-- `tests/` — Vitest unit, fixture, CLI, and runtime-boundary tests (`tests/core/boundary.test.ts`)
+- `src/core/` — runtime-agnostic core (`index.ts`, `types.ts`, `window.ts`, `config.ts`, `http.ts`, `registry.ts`, `runner.ts`, `pacing.ts`, `websearch.ts`, `normalize.ts`, `rank.ts`, `output.ts`)
+- `src/platform/` — Node-only helpers (`node-config.ts`, `binaries.ts`, `exec.ts`)
+- `src/adapters/` — 10 built-in Tier-0 adapters (`web/`, `hackernews/`, `reddit/`, `github/`, `arxiv/`, `polymarket/`, `news_rss/`, `devto/`, `youtube/`, `podcasts/`, registered in `index.ts`)
+- `tests/` — Vitest unit, fixture, contract, CLI, and runtime-boundary tests (`tests/core/boundary.test.ts`); opt-in live checks live under `tests/live/`
 
 ## Invariants
 - Runtime: Node >= 20, ESM, TypeScript strict (`noUncheckedIndexedAccess: true`). Use `.js` suffix on relative imports.
