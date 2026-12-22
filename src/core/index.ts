@@ -65,6 +65,7 @@ export interface SearchRuntime {
   adapters?: Adapter[];
   webSearch?: Parameters<typeof runSearch>[2]["webSearch"];
   exec?: SearchContext["exec"];
+  readBrowserCookies?: SearchContext["readBrowserCookies"];
   version?: string;
   log?: (msg: string) => void;
 }
@@ -138,7 +139,14 @@ export async function search(options: SearchOptions, runtime?: SearchRuntime): P
   }
 
   const sourceTimeoutsMs = resolveSourceTimeoutsMs(runtime?.appConfig?.timeouts, registry);
-  const webSearch = runtime?.webSearch ?? createWebSearch({ config, fetch: fetchFn, log });
+  const webSearch =
+    runtime?.webSearch ??
+    createWebSearch({
+      config,
+      fetch: fetchFn,
+      log,
+      webBackend: runtime?.appConfig?.webBackend,
+    });
 
   return runSearch(
     registry,
@@ -157,6 +165,7 @@ export async function search(options: SearchOptions, runtime?: SearchRuntime): P
       fetch: fetchFn,
       webSearch,
       exec: runtime?.exec,
+      readBrowserCookies: runtime?.readBrowserCookies,
       log,
       version: runtime?.version ?? VERSION,
       now,

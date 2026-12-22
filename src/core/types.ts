@@ -71,6 +71,7 @@ export interface SearchContext {
     args: string[],
     opts?: { timeoutMs?: number; signal?: AbortSignal },
   ) => Promise<{ stdout: string; stderr: string; code: number }>;
+  readBrowserCookies?: (domain: string, browsers: string[]) => Promise<Record<string, string> | undefined>;
 }
 
 export interface ServiceRequirement {
@@ -81,6 +82,7 @@ export interface ServiceRequirement {
 
 export interface RequirementOption {
   env?: string[];
+  envEquals?: Record<string, string>;
   binaries?: string[];
   service?: ServiceRequirement;
 }

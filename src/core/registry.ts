@@ -104,6 +104,12 @@ export async function checkReadiness(adapter: Adapter, probe: ReadinessProbe): P
 
   for (const opt of options) {
     const missingEnv: string[] = [];
+    for (const [key, expected] of Object.entries(opt.envEquals ?? {})) {
+      const value = probe.config[key];
+      if (typeof value !== "string" || value.trim().toLowerCase() !== expected.trim().toLowerCase()) {
+        missingEnv.push(`${key}=${expected}`);
+      }
+    }
     for (const key of opt.env ?? []) {
       const value = probe.config[key];
       if (typeof value !== "string" || value.trim() === "") {

@@ -41,6 +41,7 @@ export interface RunDeps {
     opts?: { count?: number; site?: string; signal?: AbortSignal },
   ) => Promise<WebSearchOutcome>;
   exec?: SearchContext["exec"];
+  readBrowserCookies?: SearchContext["readBrowserCookies"];
   log: (msg: string) => void;
   version: string;
   now?: () => Date;
@@ -206,6 +207,7 @@ export async function runSearch(
               signal: opts?.signal ? AbortSignal.any([controller.signal, opts.signal]) : controller.signal,
             })
         : undefined,
+      readBrowserCookies: deps.readBrowserCookies,
     };
 
     try {

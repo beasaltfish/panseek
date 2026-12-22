@@ -210,3 +210,327 @@ describe("createWebSearch", () => {
     expect(active).toBe(0);
   });
 });
+
+describe("paid web backends and webBackend selection", () => {
+  const jsonRes = (body: unknown, status = 200) =>
+    new Response(JSON.stringify(body), {
+      status,
+      headers: { "Content-Type": "application/json" },
+    });
+
+  it("queries Brave Search API when BRAVE_API_KEY is set", async () => {
+    let seenUrl = "";
+    let seenHeaders: Headers | undefined;
+    const ws = createWebSearch({
+      config: { BRAVE_API_KEY: "brave-secret-123" },
+      fetch: (async (url: string | URL, init?: RequestInit) => {
+        seenUrl = String(url);
+        seenHeaders = new Headers(init?.headers);
+        return jsonRes({
+          web: {
+            results: [
+              {
+                title: "Brave Result",
+                url: "https://example.com/brave",
+                description: "Brave snippet",
+                page_age: "2026-12-10T00:00:00Z",
+              },
+            ],
+          },
+        });
+      }) as typeof fetch,
+      sleep: async () => {},
+    });
+
+    const res = await ws("panseek", { count: 7, site: "example.com" });
+    expect(res.state).toBe("ok");
+    const parsed = new URL(seenUrl);
+    expect(parsed.origin + parsed.pathname).toBe("https://api.search.brave.com/res/v1/web/search");
+    expect(parsed.searchParams.get("q")).toBe("site:example.com panseek");
+    expect(parsed.searchParams.get("count")).toBe("7");
+    expect(seenHeaders?.get("X-Subscription-Token")).toBe("brave-secret-123");
+    expect(res.items).toEqual([
+      {
+        title: "Brave Result",
+        url: "https://example.com/brave",
+        snippet: "Brave snippet",
+        publishedAt: "2026-12-10T00:00:00Z",
+        domain: "example.com",
+      },
+    ]);
+  });
+
+  it("queries Exa API with includeDomains when opts.site is set", async () => {
+    let seenUrl = "";
+    let seenMethod = "";
+    let seenHeaders: Headers | undefined;
+    let seenBody: Record<string, unknown> = {};
+    const ws = createWebSearch({
+      config: { EXA_API_KEY: "exa-secret-456" },
+      fetch: (async (url: string | URL, init?: RequestInit) => {
+        seenUrl = String(url);
+        seenMethod = init?.method ?? "GET";
+        seenHeaders = new Headers(init?.headers);
+        seenBody = JSON.parse(String(init?.body ?? "{}")) as Record<string, unknown>;
+        return jsonRes({
+          results: [
+            {
+              title: "Exa Result",
+              url: "https://docs.example.com/guide",
+              text: "Exa text snippet",
+              publishedDate: "2026-12-15T12:00:00Z",
+            },
+          ],
+        });
+      }) as typeof fetch,
+      sleep: async () => {},
+    });
+
+    const res = await ws("panseek", { count: 4, site: "docs.example.com" });
+    expect(res.state).toBe("ok");
+    expect(seenUrl).toBe("https://api.exa.ai/search");
+    expect(seenMethod).toBe("POST");
+    expect(seenHeaders?.get("x-api-key")).toBe("exa-secret-456");
+    expect(seenBody).toEqual({
+      query: "panseek",
+      numResults: 4,
+      includeDomains: ["docs.example.com"],
+    });
+    expect(res.items[0]).toMatchObject({
+      title: "Exa Result",
+      url: "https://docs.example.com/guide",
+      snippet: "Exa text snippet",
+      publishedAt: "2026-12-15T12:00:00Z",
+    });
+  });
+
+  it("queries Serper API and parses organic results", async () => {
+    let seenUrl = "";
+    let seenHeaders: Headers | undefined;
+    let seenBody: Record<string, unknown> = {};
+    const ws = createWebSearch({
+      config: { SERPER_API_KEY: "serper-secret-789" },
+      fetch: (async (url: string | URL, init?: RequestInit) => {
+        seenUrl = String(url);
+        seenHeaders = new Headers(init?.headers);
+        seenBody = JSON.parse(String(init?.body ?? "{}")) as Record<string, unknown>;
+        return jsonRes({
+          organic: [
+            {
+              title: "Serper Result",
+              link: "https://serper.example/post",
+              snippet: "Serper snippet",
+              date: "2026-12-11",
+            },
+          ],
+        });
+      }) as typeof fetch,
+      sleep: async () => {},
+    });
+
+    const res = await ws("panseek", { count: 3, site: "serper.example" });
+    expect(res.state).toBe("ok");
+    expect(seenUrl).toBe("https://google.serper.dev/search");
+    expect(seenHeaders?.get("X-API-KEY")).toBe("serper-secret-789");
+    expect(seenBody).toEqual({ q: "site:serper.example panseek", num: 3 });
+    expect(res.items[0]).toMatchObject({
+      title: "Serper Result",
+      url: "https://serper.example/post",
+      snippet: "Serper snippet",
+      publishedAt: "2026-12-11",
+    });
+  });
+
+  it("queries Parallel API and parses excerpts", async () => {
+    let seenUrl = "";
+    let seenHeaders: Headers | undefined;
+    let seenBody: Record<string, unknown> = {};
+    const ws = createWebSearch({
+      config: { PARALLEL_API_KEY: "parallel-secret-000" },
+      fetch: (async (url: string | URL, init?: RequestInit) => {
+        seenUrl = String(url);
+        seenHeaders = new Headers(init?.headers);
+        seenBody = JSON.parse(String(init?.body ?? "{}")) as Record<string, unknown>;
+        return jsonRes({
+          results: [
+            {
+              title: "Parallel Result",
+              url: "https://parallel.example/doc",
+              excerpts: ["Excerpt one", "Excerpt two"],
+              publish_date: "2026-12-12",
+            },
+          ],
+        });
+      }) as typeof fetch,
+      sleep: async () => {},
+    });
+
+    const res = await ws("panseek", { count: 6 });
+    expect(res.state).toBe("ok");
+    expect(seenUrl).toBe("https://api.parallel.ai/v1beta/search");
+    expect(seenHeaders?.get("x-api-key")).toBe("parallel-secret-000");
+    expect(seenBody).toEqual({ objective: "panseek", max_results: 6 });
+    expect(res.items[0]).toMatchObject({
+      title: "Parallel Result",
+      url: "https://parallel.example/doc",
+      snippet: "Excerpt one ... Excerpt two",
+      publishedAt: "2026-12-12",
+    });
+  });
+
+  it("prefers Brave over Exa, Serper, and Parallel in auto mode", async () => {
+    const seen: string[] = [];
+    const ws = createWebSearch({
+      config: {
+        BRAVE_API_KEY: "b-key",
+        EXA_API_KEY: "e-key",
+        SERPER_API_KEY: "s-key",
+        PARALLEL_API_KEY: "p-key",
+      },
+      fetch: (async (url: string | URL) => {
+        seen.push(String(url));
+        return jsonRes({ web: { results: [{ title: "B", url: "https://b.test/1", description: "d" }] } });
+      }) as typeof fetch,
+      sleep: async () => {},
+    });
+
+    const res = await ws("q");
+    expect(res.state).toBe("ok");
+    expect(seen).toHaveLength(1);
+    expect(seen[0]).toContain("api.search.brave.com");
+  });
+
+  it("respects explicit webBackend values: exa, keyless, searxng, missing key, and unknown", async () => {
+    const exaSeen: string[] = [];
+    const wsExa = createWebSearch({
+      config: { BRAVE_API_KEY: "b-key", EXA_API_KEY: "e-key" },
+      webBackend: "exa",
+      fetch: (async (url: string | URL) => {
+        exaSeen.push(String(url));
+        return jsonRes({ results: [{ title: "E", url: "https://e.test/1", text: "hi" }] });
+      }) as typeof fetch,
+      sleep: async () => {},
+    });
+    expect((await wsExa("q")).state).toBe("ok");
+    expect(exaSeen[0]).toBe("https://api.exa.ai/search");
+
+    const keylessSeen: string[] = [];
+    const wsKeyless = createWebSearch({
+      config: {
+        BRAVE_API_KEY: "b-key",
+        PANSEEK_SEARXNG_URL: "http://localhost:8080",
+        PANSEEK_SEARXNG_FIRST: "1",
+      },
+      webBackend: "keyless",
+      fetch: (async (url: string | URL) => {
+        keylessSeen.push(String(url));
+        return html(ddgFixture);
+      }) as typeof fetch,
+      pacer: { acquire: async () => {} },
+    });
+    expect((await wsKeyless("q")).state).toBe("ok");
+    expect(keylessSeen[0]).toContain("duckduckgo.com");
+
+    const wsMissingExa = createWebSearch({
+      config: { BRAVE_API_KEY: "b-key" },
+      webBackend: "exa",
+      fetch: (async () => {
+        throw new Error("should not fetch");
+      }) as typeof fetch,
+    });
+    const missingExa = await wsMissingExa("q");
+    expect(missingExa.state).toBe("skipped-unconfigured");
+    expect(missingExa.detail).toContain("EXA_API_KEY");
+
+    const wsMissingSx = createWebSearch({
+      config: {},
+      webBackend: "searxng",
+      fetch: (async () => {
+        throw new Error("should not fetch");
+      }) as typeof fetch,
+    });
+    const missingSx = await wsMissingSx("q");
+    expect(missingSx.state).toBe("skipped-unconfigured");
+    expect(missingSx.detail).toContain("PANSEEK_SEARXNG_URL");
+
+    const wsUnknown = createWebSearch({
+      config: {},
+      webBackend: "bogus",
+      fetch: (async () => {
+        throw new Error("should not fetch");
+      }) as typeof fetch,
+    });
+    expect((await wsUnknown("q")).state).toBe("error");
+  });
+
+  it("classifies paid backend 401/403 as auth-failed without falling through or leaking API key", async () => {
+    const secret = "brave-super-secret-token";
+    const seen: string[] = [];
+    const ws = createWebSearch({
+      config: { BRAVE_API_KEY: secret },
+      fetch: (async (url: string | URL) => {
+        seen.push(String(url));
+        return new Response(`unauthorized ${secret}`, { status: 401 });
+      }) as typeof fetch,
+      sleep: async () => {},
+    });
+
+    const res = await ws("q");
+    expect(res.state).toBe("auth-failed");
+    expect(res.items).toEqual([]);
+    expect(res.detail).not.toContain(secret);
+    expect(seen).toHaveLength(1);
+  });
+
+  it("classifies paid backend 429, schema-drift, empty no-results, unreachable, and timeout", async () => {
+    const ws429 = createWebSearch({
+      config: { EXA_API_KEY: "e-key" },
+      fetch: (async () => new Response("slow down", { status: 429 })) as typeof fetch,
+      sleep: async () => {},
+    });
+    expect((await ws429("q")).state).toBe("rate-limited");
+
+    const wsBadJson = createWebSearch({
+      config: { EXA_API_KEY: "e-key" },
+      fetch: (async () => new Response("not-json", { status: 200 })) as typeof fetch,
+      sleep: async () => {},
+    });
+    expect((await wsBadJson("q")).state).toBe("schema-drift");
+
+    const wsMissingArray = createWebSearch({
+      config: { BRAVE_API_KEY: "b-key" },
+      fetch: (async () => jsonRes({ web: {} })) as typeof fetch,
+      sleep: async () => {},
+    });
+    expect((await wsMissingArray("q")).state).toBe("schema-drift");
+
+    const wsEmpty = createWebSearch({
+      config: { SERPER_API_KEY: "s-key" },
+      fetch: (async () => jsonRes({ organic: [] })) as typeof fetch,
+      sleep: async () => {},
+    });
+    expect((await wsEmpty("q")).state).toBe("no-results");
+
+    const wsNet = createWebSearch({
+      config: { PARALLEL_API_KEY: "p-key-secret" },
+      fetch: (async () => {
+        throw new Error("connection refused p-key-secret");
+      }) as typeof fetch,
+      sleep: async () => {},
+    });
+    const netRes = await wsNet("q");
+    expect(netRes.state).toBe("unreachable");
+    expect(netRes.detail).not.toContain("p-key-secret");
+
+    const controller = new AbortController();
+    controller.abort();
+    const wsAbort = createWebSearch({
+      config: { BRAVE_API_KEY: "b-key" },
+      fetch: (async () => {
+        throw new Error("should not call fetch");
+      }) as typeof fetch,
+      sleep: async () => {},
+    });
+    expect((await wsAbort("q", { signal: controller.signal })).state).toBe("timeout");
+  });
+});

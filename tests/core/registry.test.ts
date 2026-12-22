@@ -130,4 +130,38 @@ describe("checkReadiness", () => {
     const noServiceProbe = await checkReadiness(xhs, { config: {}, hasBinary: () => true });
     expect(noServiceProbe.ready).toBe(false);
   });
+
+  it("enforces envEquals case-insensitively after trim without leaking actual values", async () => {
+    const xWithBrowser: Adapter = {
+      ...base,
+      tier: 2,
+      requirements: {
+        anyOf: [
+          { env: ["X_BEARER_TOKEN"] },
+          { env: ["PANSEEK_FROM_BROWSER"], envEquals: { PANSEEK_BROWSER_CONSENT: "true" } },
+        ],
+      },
+    };
+
+    const denied = await checkReadiness(
+      xWithBrowser,
+      probe({ PANSEEK_BROWSER_CONSENT: "false", PANSEEK_FROM_BROWSER: "chrome" }),
+    );
+    expect(denied.ready).toBe(false);
+    expect(describeMissing(denied)).toBe("needs env: X_BEARER_TOKEN or env: PANSEEK_BROWSER_CONSENT=true");
+    expect(describeMissing(denied)).not.toContain("false");
+
+    const missingBoth = await checkReadiness(xWithBrowser, probe({}));
+    expect(missingBoth.ready).toBe(false);
+    expect(describeMissing(missingBoth)).toBe(
+      "needs env: X_BEARER_TOKEN or env: PANSEEK_BROWSER_CONSENT=true + PANSEEK_FROM_BROWSER",
+    );
+
+    const consented = await checkReadiness(
+      xWithBrowser,
+      probe({ PANSEEK_BROWSER_CONSENT: " TRUE ", PANSEEK_FROM_BROWSER: "chrome" }),
+    );
+    expect(consented.ready).toBe(true);
+    expect(consented.missingOptions).toEqual([]);
+  });
 });

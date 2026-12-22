@@ -30,6 +30,7 @@ export interface CliPlatform {
   version: string;
   sleep?: (ms: number, signal?: AbortSignal) => Promise<void>;
   exec?: SearchContext["exec"];
+  readBrowserCookies?: SearchContext["readBrowserCookies"];
   adapters?: Adapter[]; // test override; default builtInAdapters
 }
 
@@ -353,8 +354,10 @@ export async function runCli(argv: string[], platform: CliPlatform): Promise<num
             fetch: platform.fetch,
             sleep: platform.sleep,
             log: verboseLog,
+            webBackend: appConfig.webBackend,
           }),
           exec: platform.exec,
+          readBrowserCookies: platform.readBrowserCookies,
           log: verboseLog,
           version: platform.version,
           now: platform.now,
