@@ -2,6 +2,20 @@
   "name": "panseek",
   "version": "0.0.1",
   "description": "Search many platforms in one call.",
+  "keywords": [
+    "search",
+    "cli",
+    "aggregator",
+    "typescript",
+    "multi-platform",
+    "edge",
+    "hackernews",
+    "reddit",
+    "github",
+    "arxiv",
+    "bluesky",
+    "youtube"
+  ],
   "type": "module",
   "license": "MIT",
   "packageManager": "pnpm@10.32.1",
@@ -24,11 +38,13 @@
   "files": ["dist"],
   "scripts": {
     "build": "tsup",
+    "check:edge": "node scripts/check-edge.mjs",
     "test": "vitest run",
     "test:live": "vitest run --config vitest.live.config.ts",
     "typecheck": "tsc --noEmit",
     "lint": "biome check .",
-    "format": "biome format --write ."
+    "format": "biome format --write .",
+    "prepublishOnly": "pnpm lint && pnpm typecheck && pnpm test && pnpm build && pnpm check:edge"
   },
   "dependencies": {
     "cheerio": "^1.0.0",
