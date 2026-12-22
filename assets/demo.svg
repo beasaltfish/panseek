@@ -1,0 +1,112 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 500" width="1040" height="500" role="img" aria-label="panseek CLI terminal demo showing multi-platform search results and honest per-source statuses">
+  <defs>
+    <linearGradient id="term-header" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#1E293B" />
+      <stop offset="100%" stop-color="#161F30" />
+    </linearGradient>
+  </defs>
+
+  <!-- Outer window -->
+  <rect width="1040" height="500" rx="14" fill="#0D1117" stroke="#30363D" stroke-width="1.5" />
+  <!-- Title bar -->
+  <path d="M14 1 H1026 A13 13 0 0 1 1039 14 V40 H1 V14 A13 13 0 0 1 14 1 Z" fill="url(#term-header)" />
+  <line x1="1" y1="40" x2="1039" y2="40" stroke="#30363D" stroke-width="1" />
+  <circle cx="24" cy="21" r="6" fill="#FF5F56" />
+  <circle cx="44" cy="21" r="6" fill="#FFBD2E" />
+  <circle cx="64" cy="21" r="6" fill="#27C93F" />
+  <text x="520" y="25" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="13" fill="#94A3B8">zsh — panseek</text>
+
+  <!-- Terminal body -->
+  <g font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="14">
+    <!-- Command 1 -->
+    <text x="28" y="76">
+      <tspan fill="#34D399" font-weight="700">$</tspan>
+      <tspan fill="#F8FAFC"> npx panseek </tspan>
+      <tspan fill="#FDE68A">"local llm"</tspan>
+      <tspan fill="#7DD3FC"> --sources</tspan>
+      <tspan fill="#E2E8F0"> github,hn,reddit,arxiv,news</tspan>
+      <tspan fill="#7DD3FC"> --days</tspan>
+      <tspan fill="#E2E8F0"> 7</tspan>
+      <tspan fill="#7DD3FC"> --limit</tspan>
+      <tspan fill="#E2E8F0"> 5</tspan>
+    </text>
+
+    <!-- Table header -->
+    <text x="28" y="114" fill="#64748B" font-weight="700">#   SOURCE      TITLE                                                    URL</text>
+    <line x1="28" y1="124" x2="1012" y2="124" stroke="#1E293B" stroke-width="1" />
+
+    <!-- Row 1 -->
+    <text x="28" y="150" fill="#64748B">1</text>
+    <rect x="60" y="135" width="72" height="20" rx="4" fill="#1E293B" />
+    <text x="68" y="150" fill="#E2E8F0" font-size="12.5">github</text>
+    <text x="152" y="150" fill="#F8FAFC">ggml-org/llama.cpp — LLM inference in C/C++ <tspan fill="#38BDF8" font-size="12">(+hn)</tspan></text>
+    <text x="720" y="150" fill="#64748B" font-size="13">github.com/ggml-org/llama.cpp</text>
+
+    <!-- Row 2 -->
+    <text x="28" y="182" fill="#64748B">2</text>
+    <rect x="60" y="167" width="84" height="20" rx="4" fill="#431407" />
+    <text x="68" y="182" fill="#FDBA74" font-size="12.5">hackernews</text>
+    <text x="152" y="182" fill="#F8FAFC">Running quantized 32B models at 45 tok/s on 24GB RAM</text>
+    <text x="720" y="182" fill="#64748B" font-size="13">news.ycombinator.com/item?id=42...</text>
+
+    <!-- Row 3 -->
+    <text x="28" y="214" fill="#64748B">3</text>
+    <rect x="60" y="199" width="72" height="20" rx="4" fill="#3B0764" />
+    <text x="68" y="214" fill="#D8B4FE" font-size="12.5">arxiv</text>
+    <text x="152" y="214" fill="#F8FAFC">Speculative Decoding for Edge-Deployed Local LLMs</text>
+    <text x="720" y="214" fill="#64748B" font-size="13">arxiv.org/abs/2612.04819</text>
+
+    <!-- Row 4 -->
+    <text x="28" y="246" fill="#64748B">4</text>
+    <rect x="60" y="231" width="72" height="20" rx="4" fill="#450A0A" />
+    <text x="68" y="246" fill="#FCA5A5" font-size="12.5">reddit</text>
+    <text x="152" y="246" fill="#F8FAFC">r/LocalLLaMA: Weekly benchmark roundup &amp; KV cache tips</text>
+    <text x="720" y="246" fill="#64748B" font-size="13">reddit.com/r/LocalLLaMA/comments/...</text>
+
+    <!-- Row 5 -->
+    <text x="28" y="278" fill="#64748B">5</text>
+    <rect x="60" y="263" width="76" height="20" rx="4" fill="#082F49" />
+    <text x="68" y="278" fill="#7DD3FC" font-size="12.5">news_rss</text>
+    <text x="152" y="278" fill="#F8FAFC">Open-weight local inference hits new speed milestones</text>
+    <text x="720" y="278" fill="#64748B" font-size="13">news.google.com/articles/...</text>
+
+    <!-- Honest status footer box -->
+    <rect x="28" y="302" width="984" height="34" rx="6" fill="#0F172A" stroke="#1E293B" />
+    <text x="42" y="324" font-size="13">
+      <tspan fill="#94A3B8">sources: </tspan>
+      <tspan fill="#34D399">github ok (5)</tspan>
+      <tspan fill="#475569"> · </tspan>
+      <tspan fill="#34D399">hackernews ok (5)</tspan>
+      <tspan fill="#475569"> · </tspan>
+      <tspan fill="#FBBF24">reddit partial (4)</tspan>
+      <tspan fill="#475569"> · </tspan>
+      <tspan fill="#34D399">arxiv ok (3)</tspan>
+      <tspan fill="#475569"> · </tspan>
+      <tspan fill="#34D399">news_rss ok (5)</tspan>
+    </text>
+
+    <!-- Divider -->
+    <line x1="28" y1="364" x2="1012" y2="364" stroke="#1E293B" stroke-dasharray="4 4" />
+
+    <!-- Command 2: Honest skipped-unconfigured demonstration -->
+    <text x="28" y="398">
+      <tspan fill="#34D399" font-weight="700">$</tspan>
+      <tspan fill="#F8FAFC"> panseek </tspan>
+      <tspan fill="#FDE68A">"local llm"</tspan>
+      <tspan fill="#7DD3FC"> --sources</tspan>
+      <tspan fill="#E2E8F0"> bluesky,x</tspan>
+      <tspan fill="#64748B">   # never fakes "0 results" when credentials are missing</tspan>
+    </text>
+    <text x="28" y="428" font-size="13">
+      <tspan fill="#FBBF24">bluesky</tspan>
+      <tspan fill="#94A3B8">  skipped-unconfigured  </tspan>
+      <tspan fill="#64748B">needs env: BSKY_HANDLE + BSKY_APP_PASSWORD</tspan>
+    </text>
+    <text x="28" y="452" font-size="13">
+      <tspan fill="#FBBF24">x      </tspan>
+      <tspan fill="#94A3B8">  skipped-unconfigured  </tspan>
+      <tspan fill="#64748B">needs env: X_BEARER_TOKEN or XAI_API_KEY or AUTH_TOKEN + CT0 ...</tspan>
+    </text>
+    <text x="28" y="478" font-size="12.5" fill="#475569">exit code 3 · run `panseek setup` to configure optional sources</text>
+  </g>
+</svg>

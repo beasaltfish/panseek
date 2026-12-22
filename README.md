@@ -1,41 +1,198 @@
-# panseek
+<div align="center">
 
-Search many platforms in one call. Zero LLM, no telemetry, read-only against platforms, with honest per-source statuses and dual Node + Edge-safe TypeScript library entrypoints.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="./assets/banner-dark.svg" />
+  <source media="(prefers-color-scheme: light)" srcset="./assets/banner-light.svg" />
+  <img alt="panseek — Search 14 platforms in one call" src="./assets/banner-light.svg" width="100%" />
+</picture>
 
-## Quick start
+<br />
+
+**One command to search HN, Reddit, GitHub, arXiv, YouTube, Podcasts, News, Polymarket, Dev.to, Bluesky, X, TikTok & Xiaohongshu.**  
+*10 sources with zero API keys · Zero LLM · Honest per-source statuses · Node & Edge TypeScript SDK*
+
+<p>
+  <a href="./LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-10B981?style=flat-square" /></a>
+  <img alt="Node >= 20" src="https://img.shields.io/badge/node-%3E%3D20-339933?style=flat-square" />
+  <img alt="10 Keyless Sources" src="https://img.shields.io/badge/keyless%20sources-10%20%2F%2014-0284C7?style=flat-square" />
+  <img alt="Zero LLM & Telemetry" src="https://img.shields.io/badge/LLM%20%2F%20telemetry-zero-0F172A?style=flat-square" />
+  <img alt="Edge-Safe Core" src="https://img.shields.io/badge/panseek%2Fcore-edge--safe-6366F1?style=flat-square" />
+</p>
+
+<p>
+  <strong>English</strong> · <a href="./README.zh-CN.md">简体中文</a>
+</p>
+
+<p>
+  <a href="#quick-start">Quick Start</a> ·
+  <a href="#why-panseek">Why panseek?</a> ·
+  <a href="#use-cases">For AI Agents &amp; SDK</a> ·
+  <a href="#14-built-in-sources">14 Sources</a> ·
+  <a href="#write-a-plugin-in-10-lines">Plugins</a> ·
+  <a href="#reference">Reference</a>
+</p>
+
+</div>
+
+---
+
+<div align="center">
+  <img alt="panseek CLI terminal demo" src="./assets/demo.svg" width="100%" />
+</div>
+
+## Quick Start
+
+Zero install, zero API keys required for 10 sources:
 
 ```bash
-npx panseek "NVIDIA/garak" --sources github,news_rss,arxiv,hackernews --format md --limit 5
+npx panseek "local llm"
 ```
 
-Example output (truncated — per-source statuses print to stderr):
-
-```text
-# panseek: NVIDIA/garak
-_Window: 2026-11-22 .. 2026-12-22_
-
-1. **[NVIDIA/garak](https://github.com/NVIDIA/garak)** (github)
-   2026-12-20 — LLM vulnerability scanner
-2. **[Release v0.10.0 · NVIDIA/garak](https://github.com/NVIDIA/garak/releases/tag/v0.10.0)** (github)
-   2026-12-18 — ...
-...
-sources: github ok (5) · news_rss ok (5) · arxiv no-results (0) · hackernews no-results (0)
-```
-
-List available sources and their readiness:
+See what is ready on your machine right now:
 
 ```bash
-panseek sources
-panseek sources --json
+panseek sources   # list all 14 sources, tiers, and missing requirements
+panseek doctor    # verify binaries, local services, plugins, and config (never prints secrets)
+panseek setup     # opt-in interactive wizard for Tier 1/2 credentials (TTY only)
 ```
 
-Check environment health (binaries, local services, plugins, and per-source readiness without printing secret values):
+---
+
+## Why panseek?
+
+Most multi-source search tools either lock you behind 5 paid API keys, bake an opinionated LLM summarizer into the loop, or silently swallow errors into an empty `[]`. **`panseek` is the clean, honest retrieval layer underneath.**
+
+| Capability | **panseek** | Paid Search Wrappers | LLM Research Agents |
+|---|---|---|---|
+| **Out-of-the-box keyless sources** | **10 / 14 free, zero keys** | 0 (keys required upfront) | Usually 1–2 paid APIs |
+| **LLM in the core** | **None** — pure structured data, zero token burn | None | Coupled to specific models |
+| **Failure honesty** | **10 explicit states** (`rate-limited`, `skipped-unconfigured`, `partial`…) — never fakes `no-results` | Often returns `[]` or throws | Hallucinates or hides gaps |
+| **Edge & Serverless support** | **`panseek/core` has zero `node:*` imports** (Workers / Vercel Edge) | Node-only | Server/Python heavy |
+| **Extensibility** | **1-file ESM plugins** + `panseek adapter new` | Closed / fork required | Prompt/tool boilerplate |
+
+---
+
+## Use Cases
+
+### 1. Give Your AI Agent Fresh Cross-Platform Context
+
+Pipe clean Markdown straight into Claude Code, Codex, RAG pipelines, or shell tools (`jq`):
 
 ```bash
-panseek doctor
+# Clean Markdown with dates, snippets, and cross-source dedup ("also in ...")
+panseek "react compiler" --sources github,hn,reddit,arxiv --days 14 --format md
+
+# Streamable NDJSON (one ResultItem per line + final _meta line)
+panseek "sqlite vector search" --format ndjson | jq -r 'select(.url) | "\(.source)\t\(.title)"'
+
+# Write report exclusively to file (status summary stays on stderr)
+panseek "mcp protocol" --format json --output report.json
 ```
 
-## CLI commands
+### 2. Use in TypeScript — Node or Edge
+
+`panseek` ships dual ESM entrypoints (Node `>= 20`) with full TypeScript types:
+
+```ts
+// Node default — auto-loads ~/.config/panseek/.env, config.json, plugins, PATH binaries
+import { search } from "panseek";
+
+const report = await search({
+  query: "local llm",
+  sources: ["github", "hn", "reddit", "arxiv"],
+  days: 7,
+  limit: 10,
+});
+
+console.log(report.results, report.sources);
+```
+
+```ts
+// Edge / Workers / Isolated Tests — guaranteed zero `node:*` imports
+import { search } from "panseek/core";
+
+const report = await search(
+  { query: "local llm", sources: ["hackernews", "arxiv"], days: 7 },
+  { fetch: globalThis.fetch, env: {} },
+);
+```
+
+---
+
+## 14 Built-in Sources
+
+Aliases work everywhere (`hn`, `gh`, `yt`, `pod`, `pm`, `news`, `dev`, `bsky`, `twitter`, `tt`, `xhs`). Unconfigured Tier 1/2 sources always report `skipped-unconfigured` — never a fake `no-results`.
+
+### Tier 0 — Keyless (10 sources, ready out of the box)
+
+| Source | Alias | How it searches | Optional upgrade / dependency |
+|---|---|---|---|
+| `web` | — | Keyless ladder (Brave HTML for Reddit, DDG, Startpage, optional SearXNG) | `BRAVE_API_KEY`, `EXA_API_KEY`, `SERPER_API_KEY`, `PARALLEL_API_KEY`, `PANSEEK_SEARXNG_URL` |
+| `hackernews` | `hn` | Algolia (`search` + `search_by_date`) + Firebase top comments | None |
+| `reddit` | — | Keyless web discovery (`site:reddit.com`) + Arctic Shift archive enrichment | None |
+| `github` | `gh` | GitHub Search API (repos, issues, PRs) | Optional `GITHUB_TOKEN` (or `gh auth token`) |
+| `arxiv` | — | arXiv Atom API (`export.arxiv.org`) | None |
+| `polymarket` | `pm` | Gamma API prediction markets & live odds | None |
+| `news_rss` | `news`, `rss` | Google News RSS (primary) + Bing News RSS failover | None |
+| `devto` | `dev` | Forem public API articles & top comments | None |
+| `youtube` | `yt` | `yt-dlp` video search + VTT captions | `yt-dlp` binary |
+| `podcasts` | `pod` | `yt-dlp` long-form podcast search + timestamped VTT highlights | `yt-dlp` binary |
+
+### Tier 1 & Tier 2 — Free Account / Optional Credentials (4 sources)
+
+| Source | Tier | Alias | Requirements (any one path) |
+|---|---|---|---|
+| `bluesky` | 1 | `bsky` | `BSKY_HANDLE` + `BSKY_APP_PASSWORD` (optional `BSKY_SERVICE`) |
+| `x` | 2 | `twitter` | `X_BEARER_TOKEN` → `XAI_API_KEY` → `AUTH_TOKEN`+`CT0` → explicit browser consent (`PANSEEK_BROWSER_CONSENT=true` + `PANSEEK_FROM_BROWSER=<browser>`, macOS/Linux) |
+| `tiktok` | 2 | `tt` | `SCRAPECREATORS_API_KEY`, or keyless fallback (`site:tiktok.com` + `yt-dlp`) |
+| `xiaohongshu` | 2 | `xhs` | Local `xiaohongshu-mcp` service (`http://localhost:18060`, optional `XIAOHONGSHU_API_BASE`) |
+
+---
+
+## Write a Plugin in 10 Lines
+
+Drop any standard ESM module in `~/.config/panseek/my-plugin.mjs`:
+
+```js
+export default {
+  name: "my_plugin",
+  displayName: "My Plugin",
+  description: "Custom search source",
+  tier: 0,
+  requirements: {},
+  async search(ctx) {
+    const items = [{
+      source: "my_plugin", id: "1",
+      url: `https://example.com/?q=${encodeURIComponent(ctx.query)}`,
+      title: `Hit for ${ctx.query}`, snippet: "Returned from custom plugin.", publishedAt: ctx.today,
+    }];
+    return { items, status: { source: "my_plugin", state: "ok", attempted: true, itemCount: 1 } };
+  },
+};
+```
+
+Register it in `~/.config/panseek/config.json` and query immediately:
+
+```json
+{ "plugins": ["./my-plugin.mjs"] }
+```
+
+```bash
+panseek "typescript" --sources my_plugin
+```
+
+Want to contribute a built-in adapter instead? Scaffold the adapter, fixture test, and sample JSON in one command:
+
+```bash
+panseek adapter new my_source
+```
+
+---
+
+## Reference
+
+<details>
+<summary><strong>CLI Commands, Flags, Output Formats & Exit Codes</strong></summary>
 
 ```bash
 panseek "query" [--sources web,hackernews] [--days 30] [--from YYYY-MM-DD --to YYYY-MM-DD]
@@ -49,178 +206,86 @@ panseek auth <source>
 panseek adapter new <name>
 ```
 
-Notes:
-- `--sources` accepts adapter aliases (for example, `hn` -> `hackernews`, `gh` -> `github`, `yt` -> `youtube`, `bsky` -> `bluesky`, `twitter` -> `x`, `tt` -> `tiktok`, `xhs` -> `xiaohongshu`).
-- Default window is the last 30 days in UTC. `--days` and `--from/--to` are mutually exclusive; `--from` and `--to` must be given together.
-- `--output FILE` writes the formatted report exclusively to `FILE`; in `table` and `md` modes, the status summary still prints to stderr.
-- `panseek setup` and `panseek auth <source>` are opt-in interactive wizards (TTY only). In non-TTY environments they exit `0` and print env var / `.env` setup hints without prompting. Validated credentials are saved to `~/.config/panseek/.env` (mode `0600`).
-- `panseek adapter new <name>` scaffolds `src/adapters/<name>/index.ts`, `tests/adapters/<name>.test.ts`, and `tests/fixtures/<name>.json`.
-- Exit codes: `0` if at least one requested source ended in `ok`, `no-results`, or `partial` (also `--help`, `--version`, `sources`, `doctor`, `setup`, `auth`, and `adapter new` on success); `2` for usage/config errors; `3` if every requested source was unavailable or failed.
+- **Time window**: Default is last 30 days UTC (`since = today - 30d`, `until = today`, inclusive). `--days` and `--from/--to` are mutually exclusive; `--from` and `--to` must be given together.
+- **Output formats**:
+  - `table` (default): aligned columns on stdout + `sources: ...` status summary on stderr.
+  - `md`: Markdown report with dates, snippets, and cross-source `also in ...` notes + stderr status summary.
+  - `json`: complete `SearchReport` object (`query`, `window`, `results`, `sources`, `meta`).
+  - `ndjson`: one `ResultItem` JSON object per line + trailing `_meta` summary line.
+- **Exit codes**:
+  - `0` — at least one requested source ended in `ok`, `no-results`, or `partial` (also `--help`, `--version`, `sources`, `doctor`, `setup`, `auth`, `adapter new`).
+  - `2` — usage error, unknown source, invalid flag, or malformed `config.json` / plugin.
+  - `3` — every requested source was unavailable or failed (or zero ready sources).
 
-### Output formats
+</details>
 
-- `table` (default) — compact aligned columns (`#`, `source`, `title`, `url`) on stdout, plus `sources: ...` status summary on stderr.
-- `md` — Markdown report (`# panseek: <query>`, UTC window, numbered links with dates/snippets, and cross-source `also in ...` notes) on stdout, plus `sources: ...` status summary on stderr.
-- `json` — full `SearchReport` object (`query`, `window`, `results`, `sources`, `meta`).
-- `ndjson` — one JSON `ResultItem` per line followed by a final `_meta` summary line (`query`, `window`, `sources`, `meta`), convenient for streaming/piping to `jq`.
+<details>
+<summary><strong>Honest Per-Source Status Vocabulary (10 States)</strong></summary>
 
-## Sources
+Only `no-results` means a clean zero-match response. Everything else tells you and your agent *why* results may be missing:
 
-All 14 built-in v1 sources are registered: 10 Tier 0 (keyless), 1 Tier 1 (free account), and 3 Tier 2 (optional credential / cookie / local service). Unconfigured Tier 1/2 sources report `skipped-unconfigured` (never `no-results`).
+| Status | Meaning |
+|---|---|
+| `ok` | Request succeeded and returned ≥ 1 in-window item |
+| `no-results` | Request succeeded cleanly with 0 matching items |
+| `partial` | Some items returned, but enrichment or a fallback rung degraded |
+| `rate-limited` | Upstream HTTP 429 or bot/CAPTCHA wall (never bypassed) |
+| `auth-failed` | Missing/invalid token, session, or HTTP 401/403 |
+| `unreachable` | Network error, DNS/TLS failure, or HTTP 5xx |
+| `timeout` | Per-source timeout or overall run budget expired |
+| `schema-drift` | Upstream JSON/HTML/XML shape changed unexpectedly |
+| `skipped-unconfigured` | Required env var, binary, or local service not configured |
+| `error` | Other unexpected upstream or configuration error |
 
-### Tier 0 — Keyless
+</details>
 
-| Source | Alias | Search mechanism | Auth / dependency |
-|---|---|---|---|
-| `web` | — | Keyless ladder: Brave HTML (only for `site:reddit.com`) -> DuckDuckGo HTML -> Startpage HTML -> optional SearXNG JSON (or paid backend when configured) | None required (optional `BRAVE_API_KEY`, `EXA_API_KEY`, `SERPER_API_KEY`, `PARALLEL_API_KEY`, `PANSEEK_SEARXNG_URL`, `PANSEEK_SEARXNG_FIRST`) |
-| `hackernews` | `hn` | Algolia API (`search` + `search_by_date`) + Firebase item API for top comments | None |
-| `reddit` | — | Keyless web discovery (`site:reddit.com`) + Arctic Shift archive enrichment | None |
-| `github` | `gh` | `api.github.com` search repos, issues, and pull requests | Optional `GITHUB_TOKEN` for higher rate limits |
-| `arxiv` | — | arXiv Atom API (`export.arxiv.org/api/query`) | None |
-| `polymarket` | `pm` | Gamma API prediction markets and odds | None |
-| `news_rss` | `news`, `rss` | Google News RSS (primary) + Bing News RSS failover | None |
-| `devto` | `dev` | Forem public API articles and comments | None |
-| `youtube` | `yt` | `yt-dlp` video search and VTT captions | `yt-dlp` binary |
-| `podcasts` | `pod` | `yt-dlp` long-form podcast search and timestamped VTT highlights | `yt-dlp` binary |
+<details>
+<summary><strong>Configuration Layers (<code>.env</code> vs <code>config.json</code>) & Paid Web Backends</strong></summary>
 
-### Tier 1 — Free account
+`panseek` keeps secrets and structured settings strictly separate under `~/.config/panseek` (override via `PANSEEK_CONFIG_DIR`):
 
-| Source | Alias | Search mechanism | Auth / dependency |
-|---|---|---|---|
-| `bluesky` | `bsky` | AT Protocol login (`createSession`) + `searchPosts` | `BSKY_HANDLE`, `BSKY_APP_PASSWORD` (optional `BSKY_SERVICE`) |
-
-### Tier 2 — Optional credential / local service
-
-| Source | Alias | Search mechanism | Auth / dependency |
-|---|---|---|---|
-| `x` | `twitter` | Ordered backends: `X_BEARER_TOKEN` -> `XAI_API_KEY` -> cookie jar (`AUTH_TOKEN` + `CT0`, or explicit consent with `PANSEEK_BROWSER_CONSENT=true` + `PANSEEK_FROM_BROWSER=<browser>`; macOS/Linux in v1) | Any one of the above |
-| `tiktok` | `tt` | ScrapeCreators keyword search; keyless fallback via web discovery (`site:tiktok.com`) + `yt-dlp` | `SCRAPECREATORS_API_KEY`; fallback needs `yt-dlp` |
-| `xiaohongshu` | `xhs` | Local xiaohongshu-mcp REST service (default `http://localhost:18060`) | Running service (optional `XIAOHONGSHU_API_BASE`) |
-
-## Library API
-
-panseek publishes dual ESM entrypoints (Node >= 20):
-
-### `panseek` (Node default)
-
-Automatically loads `~/.config/panseek/.env`, `~/.config/panseek/config.json` (including external `plugins`), and probes `PATH` / local services / browser cookies when not overridden:
-
-```ts
-import { search } from "panseek";
-
-const report = await search({
-  query: "typescript",
-  sources: ["web", "hn"],
-  days: 7,
-  limit: 10,
-});
-
-console.log(report.results, report.sources);
-```
-
-### `panseek/core` (pure / Edge-safe, zero `node:*` imports)
-
-Suitable for Cloudflare Workers, Vercel Edge, and isolated tests. Pass `env`, `fetch`, `adapters`, `configLayers`, `appConfig`, `hasBinary`, `hasService`, or `webSearch` explicitly:
-
-```ts
-import { search } from "panseek/core";
-
-const report = await search(
-  { query: "typescript", sources: ["hackernews"], days: 7 },
-  { fetch: globalThis.fetch, env: {} },
-);
-```
-
-Both entrypoints also re-export public types (`Adapter`, `AppConfig`, `ConfigLayer`, `Depth`, `ResultItem`, `SearchContext`, `SearchOptions`, `SearchReport`, `SearchRuntime`, `SourceState`, `SourceStatus`, `Window`, etc.), `UnknownSourceError`, `WindowError`, and `VERSION`.
-
-## Writing a plugin
-
-External plugins are standard ESM modules exporting a valid `Adapter` as `default` or named `adapter`. Save a plugin at `~/.config/panseek/my-plugin.mjs`:
-
-```js
-export default {
-  name: "my_plugin",
-  displayName: "My Plugin",
-  description: "Minimal custom search source",
-  tier: 0,
-  requirements: {},
-  async search(ctx) {
-    const items = [
-      {
-        source: "my_plugin",
-        id: "1",
-        url: `https://example.com/search?q=${encodeURIComponent(ctx.query)}`,
-        title: `Result for ${ctx.query}`,
-        snippet: "Fetched from my custom source.",
-        publishedAt: ctx.today,
-      },
-    ];
-    return {
-      items,
-      status: {
-        source: "my_plugin",
-        state: "ok",
-        attempted: true,
-        itemCount: items.length,
-      },
-    };
-  },
-};
-```
-
-Register it in `~/.config/panseek/config.json`:
-
-```json
-{
-  "plugins": ["./my-plugin.mjs"]
-}
-```
-
-Then run a search against it:
-
-```bash
-panseek "typescript" --sources my_plugin
-```
-
-Relative plugin paths (`./`, `../`) are resolved relative to `~/.config/panseek` (or `PANSEEK_CONFIG_DIR`). Plugin `name` values must match `/^[a-z][a-z0-9_]*$/`.
-
-## Configuration
-
-panseek keeps two distinct configuration layers under `~/.config/panseek` (override with `PANSEEK_CONFIG_DIR`):
-
-1. **Flat env / credentials (`.env`)**: `process.env` overrides values loaded from `.env`.
-   - `PANSEEK_CONFIG_DIR` — override the config directory (default `~/.config/panseek`).
-   - Paid web backends (priority order when `webBackend` is omitted or `"auto"`): `BRAVE_API_KEY`, `EXA_API_KEY`, `SERPER_API_KEY`, `PARALLEL_API_KEY`.
-   - Keyless web search: `PANSEEK_SEARXNG_URL`, `PANSEEK_SEARXNG_FIRST` (`1` / `true` / `yes` / `on`).
-   - Tier 1/2 source credentials: `BSKY_HANDLE`, `BSKY_APP_PASSWORD`, `BSKY_SERVICE`, `X_BEARER_TOKEN`, `XAI_API_KEY`, `AUTH_TOKEN`, `CT0`, `PANSEEK_BROWSER_CONSENT`, `PANSEEK_FROM_BROWSER`, `SCRAPECREATORS_API_KEY`, `XIAOHONGSHU_API_BASE`.
-2. **Structured app settings (`config.json`)**: validated non-secret JSON only.
+1. **Flat env & credentials (`.env`, mode `0600`)** — `process.env` overrides `.env`:
+   - `PANSEEK_CONFIG_DIR` — override config directory.
+   - Paid web backends (auto priority: Brave → Exa → Serper → Parallel): `BRAVE_API_KEY`, `EXA_API_KEY`, `SERPER_API_KEY`, `PARALLEL_API_KEY`.
+   - Self-hosted web search: `PANSEEK_SEARXNG_URL`, `PANSEEK_SEARXNG_FIRST` (`1` / `true` / `yes` / `on`).
+   - Optional Tier 0/1/2 credentials: `GITHUB_TOKEN`, `BSKY_HANDLE`, `BSKY_APP_PASSWORD`, `BSKY_SERVICE`, `X_BEARER_TOKEN`, `XAI_API_KEY`, `AUTH_TOKEN`, `CT0`, `PANSEEK_BROWSER_CONSENT`, `PANSEEK_FROM_BROWSER`, `SCRAPECREATORS_API_KEY`, `XIAOHONGSHU_API_BASE`.
+2. **Structured app settings (`config.json`, non-secret JSON only)**:
    - `defaultSources`: `string[]` — default sources (aliases supported).
-   - `timeouts`: `Record<string, number>` — per-source timeout overrides in seconds (canonical names beat aliases).
-   - `webBackend`: `string` — select web backend explicitly: `"auto"` (default), `"brave"`, `"exa"`, `"serper"`, `"parallel"`, `"keyless"`, or `"searxng"`.
-   - `plugins`: `string[]` — ESM module specifiers or relative paths exporting a valid `Adapter` (`export default` or `export const adapter`).
+   - `timeouts`: `Record<string, number>` — per-source timeout overrides in seconds.
+   - `webBackend`: `"auto" | "brave" | "exa" | "serper" | "parallel" | "keyless" | "searxng"`.
+   - `plugins`: `string[]` — ESM module specifiers or paths relative to `~/.config/panseek`.
 
-Secrets matching `KEY|TOKEN|SECRET|PASSWORD|AUTH|COOKIE|^CT0$` (plus `Bearer ...` and `Cookie: ...` patterns) are automatically redacted from error messages, status details, and verbose logs.
+</details>
 
-## Development
+<details>
+<summary><strong>Security, Privacy & Anti-Bot Commitments</strong></summary>
 
-Uses `pnpm` and Node >= 20:
+- **Read-only & zero telemetry**: `panseek` never posts, likes, follows, or phones home.
+- **Automatic secret redaction**: Values matching `KEY|TOKEN|SECRET|PASSWORD|AUTH|COOKIE|^CT0$` (plus `Bearer ...` and `Cookie: ...` headers) are automatically redacted from error details, status summaries, `doctor`, and verbose logs.
+- **Atomic `0600` credential writes**: `panseek setup` and `panseek auth` are strictly opt-in (TTY only; non-TTY prints env var hints and exits `0`) and write `.env` atomically with `0600` permissions.
+- **Explicit browser-cookie consent**: X browser cookies are never read by default. They require explicit `PANSEEK_BROWSER_CONSENT=true` + `PANSEEK_FROM_BROWSER=<browser>`, are read in memory only, and are never written to disk or logs.
+- **No CAPTCHA / PoW bypassing**: Bot walls are detected and reported honestly as `rate-limited`.
+
+</details>
+
+---
+
+## Development & Contributing
+
+Requires **Node `>= 20`** and **`pnpm`**:
 
 ```bash
 pnpm install
-pnpm test
-pnpm test:live   # optional manual smoke check against live keyless HTTP endpoints
-pnpm typecheck
-pnpm lint
-pnpm build
-pnpm check:edge  # verify dist/core/index.js has zero node:* or full cheerio imports
+pnpm test        # 300+ offline fixture & contract tests (zero live network)
+pnpm test:live   # optional manual smoke tests against live keyless endpoints
+pnpm typecheck   # strict tsc --noEmit
+pnpm lint        # biome check .
+pnpm build       # tsup -> dist/
+pnpm check:edge  # verify dist/core has zero node:* or full cheerio imports
 ```
 
-All CI tests (`pnpm test`) are fixture-based, exclude `tests/live/**`, and make no live network calls.
-
-## Contributing
-
-Contributions are welcome! See [CONTRIBUTING.md](./CONTRIBUTING.md) for development setup, the "add an adapter in 30 minutes" guide, architecture invariants, and the PR review checklist. Release history lives in [CHANGELOG.md](./CHANGELOG.md).
+Contributions are welcome! See **[CONTRIBUTING.md](./CONTRIBUTING.md)** for the 30-minute adapter walkthrough and PR checklist, and **[CHANGELOG.md](./CHANGELOG.md)** for release history.
 
 ## License
 
-MIT
+[MIT](./LICENSE)
