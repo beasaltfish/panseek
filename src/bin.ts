@@ -1,12 +1,14 @@
 #!/usr/bin/env node
-import { writeFileSync } from "node:fs";
+import { existsSync, writeFileSync } from "node:fs";
 import { setTimeout as delay } from "node:timers/promises";
 import { type CliPlatform, runCli } from "./cli.js";
 import { VERSION } from "./core/config.js";
 import { makeHasBinary } from "./platform/binaries.js";
 import { makeReadBrowserCookies } from "./platform/browser-cookies.js";
 import { makeExec } from "./platform/exec.js";
-import { loadNodeConfig } from "./platform/node-config.js";
+import { configDir, loadNodeConfig } from "./platform/node-config.js";
+import { loadPlugins } from "./platform/plugins.js";
+import { scaffoldAdapter } from "./platform/scaffold.js";
 import { makeHasService } from "./platform/services.js";
 
 const platform: CliPlatform = {
@@ -23,6 +25,11 @@ const platform: CliPlatform = {
   exec: makeExec(),
   readBrowserCookies: makeReadBrowserCookies(),
   loadNodeConfig: () => loadNodeConfig(),
+  configDir: () => configDir(),
+  loadPlugins: (specifiers) => loadPlugins(specifiers, { baseDir: configDir() }),
+  scaffoldAdapter: (name) => scaffoldAdapter(name, process.cwd()),
+  fileExists: (path) => existsSync(path),
+  nodeVersion: process.version,
   writeFile: (path, data) => {
     writeFileSync(path, data, "utf8");
   },

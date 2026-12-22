@@ -1,3 +1,4 @@
+import { builtInAdapters } from "./adapters/index.js";
 import {
   type SearchOptions,
   type SearchRuntime,
@@ -25,7 +26,8 @@ import type {
 import { makeHasBinary } from "./platform/binaries.js";
 import { makeReadBrowserCookies } from "./platform/browser-cookies.js";
 import { makeExec } from "./platform/exec.js";
-import { loadNodeConfig } from "./platform/node-config.js";
+import { configDir, loadNodeConfig } from "./platform/node-config.js";
+import { loadPlugins } from "./platform/plugins.js";
 import { makeHasService } from "./platform/services.js";
 
 export type {
@@ -53,11 +55,22 @@ export async function search(options: SearchOptions, runtime?: SearchRuntime): P
   const needsConfigLayers = runtime?.configLayers === undefined;
   const needsAppConfig = runtime?.appConfig === undefined;
   const loaded = needsConfigLayers || needsAppConfig ? loadNodeConfig({ env: runtime?.env }) : undefined;
+  const appConfig = runtime?.appConfig ?? loaded?.appConfig;
+
+  let adapters = runtime?.adapters;
+  if (adapters === undefined && appConfig?.plugins && appConfig.plugins.length > 0) {
+    const pluginSpecifiers = appConfig.plugins.map((spec) => spec.trim()).filter((spec) => spec.length > 0);
+    if (pluginSpecifiers.length > 0) {
+      const loadedPlugins = await loadPlugins(pluginSpecifiers, { baseDir: configDir(runtime?.env) });
+      adapters = [...builtInAdapters, ...loadedPlugins];
+    }
+  }
 
   return coreSearch(options, {
     ...runtime,
+    adapters,
     configLayers: runtime?.configLayers ?? loaded?.envLayers,
-    appConfig: runtime?.appConfig ?? loaded?.appConfig,
+    appConfig,
     hasBinary: runtime?.hasBinary ?? makeHasBinary(runtime?.env),
     hasService: runtime?.hasService ?? makeHasService(),
     exec: runtime?.exec ?? makeExec(),

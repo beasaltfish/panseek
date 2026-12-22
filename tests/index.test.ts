@@ -168,4 +168,39 @@ describe("search (panseek/core & panseek library APIs)", () => {
       rmSync(dir, { recursive: true, force: true });
     }
   });
+
+  it("Node search loads appConfig.plugins from PANSEEK_CONFIG_DIR when runtime.adapters is omitted", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "panseek-plugin-search-"));
+    try {
+      const pluginCode = `export default {
+  name: "temp_plugin",
+  displayName: "Temp Plugin",
+  description: "Loaded from temp mjs file",
+  tier: 0,
+  requirements: {},
+  async search() {
+    return {
+      items: [{ source: "temp_plugin", id: "p1", url: "https://plugin.test/1", title: "Temp Hit", snippet: "from plugin" }],
+      status: { source: "temp_plugin", state: "ok", attempted: true },
+    };
+  },
+};\n`;
+      writeFileSync(join(dir, "temp-plugin.mjs"), pluginCode, "utf8");
+      writeFileSync(join(dir, "config.json"), JSON.stringify({ plugins: ["./temp-plugin.mjs"] }), "utf8");
+
+      const report = await search(
+        { query: "q", sources: ["temp_plugin"] },
+        {
+          env: { PANSEEK_CONFIG_DIR: dir },
+          webSearch: async () => ({ items: [], state: "no-results" }),
+        },
+      );
+      expect(report.sources.temp_plugin).toMatchObject({ state: "ok", itemCount: 1 });
+      expect(report.results).toEqual([
+        expect.objectContaining({ source: "temp_plugin", id: "p1", title: "Temp Hit" }),
+      ]);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
 });

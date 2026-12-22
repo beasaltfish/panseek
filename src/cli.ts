@@ -31,6 +31,11 @@ export interface CliPlatform {
   sleep?: (ms: number, signal?: AbortSignal) => Promise<void>;
   exec?: SearchContext["exec"];
   readBrowserCookies?: SearchContext["readBrowserCookies"];
+  configDir?: () => string;
+  loadPlugins?: (specifiers: string[]) => Promise<Adapter[]>;
+  scaffoldAdapter?: (name: string) => { createdFiles: string[] };
+  fileExists?: (path: string) => boolean;
+  nodeVersion?: string;
   adapters?: Adapter[]; // test override; default builtInAdapters
 }
 
@@ -53,6 +58,8 @@ const VALID_DEPTHS = new Set<string>(["quick", "default", "deep"]);
 const VALID_FORMATS = new Set<string>(["table", "md", "json", "ndjson"]);
 const SUCCESS_STATES = new Set(["ok", "no-results", "partial"]);
 const NO_READY_SOURCES_MSG = 'No ready sources; run "panseek sources" to see requirements';
+const PAID_WEB_KEYS = ["BRAVE_API_KEY", "EXA_API_KEY", "SERPER_API_KEY", "PARALLEL_API_KEY"] as const;
+const STANDARD_BINARIES = ["yt-dlp", "gh"] as const;
 
 function errorMessage(err: unknown): string {
   return err instanceof Error ? err.message : String(err);
@@ -186,8 +193,103 @@ async function resolveRequestedSources(
   return { ok: true, sources: ready };
 }
 
+async function loadRegistry(
+  platform: CliPlatform,
+  appConfig: AppConfig,
+  config: Record<string, string | undefined>,
+): Promise<
+  | { ok: true; registry: AdapterRegistry; configuredPlugins: string[]; loadedPlugins: string[] }
+  | { ok: false; error: string }
+> {
+  const baseAdapters = platform.adapters ?? builtInAdapters;
+  const pluginSpecifiers = (appConfig.plugins ?? [])
+    .map((spec) => spec.trim())
+    .filter((spec) => spec.length > 0);
+
+  let pluginAdapters: Adapter[] = [];
+  if (pluginSpecifiers.length > 0) {
+    if (!platform.loadPlugins) {
+      return { ok: false, error: "Plugin loading is not supported in this runtime" };
+    }
+    try {
+      pluginAdapters = await platform.loadPlugins(pluginSpecifiers);
+    } catch (err) {
+      return { ok: false, error: redact(errorMessage(err), config) };
+    }
+  }
+
+  try {
+    const registry = createRegistry([...baseAdapters, ...pluginAdapters]);
+    return {
+      ok: true,
+      registry,
+      configuredPlugins: pluginSpecifiers,
+      loadedPlugins: pluginAdapters.map((adapter) => adapter.name),
+    };
+  } catch (err) {
+    return { ok: false, error: redact(errorMessage(err), config) };
+  }
+}
+
+function resolveServiceUrl(service: ServiceRequirement, config: Record<string, string | undefined>): string {
+  const override = service.envUrlVar ? config[service.envUrlVar]?.trim() : undefined;
+  return override && override.length > 0 ? override : service.defaultUrl;
+}
+
+function formatDoctorText(report: {
+  version: string;
+  nodeVersion: string;
+  configDir: string;
+  files: {
+    envFile: { path: string; exists: boolean };
+    configFile: { path: string; exists: boolean };
+  };
+  webBackend: { selected: string; configuredKeys: string[] };
+  binaries: Array<{ name: string; available: boolean }>;
+  services: Array<{ name: string; url: string; reachable: boolean }>;
+  plugins: { configured: string[]; loaded: string[] };
+  sources: Array<{ name: string; displayName: string; tier: 0 | 1 | 2; ready: boolean; missing: string }>;
+}): string {
+  const lines: string[] = [
+    `panseek doctor v${report.version}`,
+    `node: ${report.nodeVersion}`,
+    `config dir: ${report.configDir}`,
+    `env file: ${report.files.envFile.path} (${report.files.envFile.exists ? "present" : "missing"})`,
+    `config file: ${report.files.configFile.path} (${report.files.configFile.exists ? "present" : "missing"})`,
+    `web backend: ${report.webBackend.selected} (keys: ${
+      report.webBackend.configuredKeys.length > 0 ? report.webBackend.configuredKeys.join(", ") : "none"
+    })`,
+    "binaries:",
+  ];
+
+  for (const bin of report.binaries) {
+    lines.push(`  ${bin.name}  ${bin.available ? "available" : "missing"}`);
+  }
+
+  if (report.services.length === 0) {
+    lines.push("services: none");
+  } else {
+    lines.push("services:");
+    for (const service of report.services) {
+      lines.push(`  ${service.name}  ${service.url}  ${service.reachable ? "reachable" : "unreachable"}`);
+    }
+  }
+
+  const pluginSummary = report.plugins.loaded.length > 0 ? ` (${report.plugins.loaded.join(", ")})` : "";
+  lines.push(
+    `plugins: ${report.plugins.configured.length} configured, ${report.plugins.loaded.length} loaded${pluginSummary}`,
+  );
+
+  const readyCount = report.sources.filter((source) => source.ready).length;
+  lines.push(`sources (${readyCount}/${report.sources.length} ready):`);
+  for (const source of report.sources) {
+    lines.push(`  ${source.name}  tier ${source.tier}  ${source.ready ? "ready" : source.missing}`);
+  }
+
+  return `${lines.join("\n")}\n`;
+}
+
 export async function runCli(argv: string[], platform: CliPlatform): Promise<number> {
-  const registry = createRegistry(platform.adapters ?? builtInAdapters);
   let exitCode = 0;
 
   const program = new Command("panseek")
@@ -210,6 +312,14 @@ export async function runCli(argv: string[], platform: CliPlatform): Promise<num
         exitCode = 2;
         return;
       }
+
+      const regResult = await loadRegistry(platform, loaded.appConfig, loaded.config);
+      if (!regResult.ok) {
+        platform.writeErr(`${regResult.error}\n`);
+        exitCode = 2;
+        return;
+      }
+      const { registry } = regResult;
 
       const probe: ReadinessProbe = {
         config: loaded.config,
@@ -241,6 +351,149 @@ export async function runCli(argv: string[], platform: CliPlatform): Promise<num
     });
 
   program
+    .command("doctor")
+    .description("Inspect runtime, config files, binaries, services, plugins, and source readiness")
+    .option("--json", "Output diagnostics as JSON")
+    .action(async (options: { json?: boolean }) => {
+      const loaded = loadConfig(platform);
+      if (!loaded.ok) {
+        platform.writeErr(`${loaded.error}\n`);
+        exitCode = 2;
+        return;
+      }
+      const { config, appConfig } = loaded;
+
+      const regResult = await loadRegistry(platform, appConfig, config);
+      if (!regResult.ok) {
+        platform.writeErr(`${regResult.error}\n`);
+        exitCode = 2;
+        return;
+      }
+      const { registry, configuredPlugins, loadedPlugins } = regResult;
+
+      const rawConfigDir = platform.configDir?.() ?? "~/.config/panseek";
+      const normalizedDir = rawConfigDir.replace(/[\\/]+$/, "");
+      const envPath = `${normalizedDir}/.env`;
+      const configPath = `${normalizedDir}/config.json`;
+      const exists = platform.fileExists ?? (() => false);
+
+      const configuredKeys = PAID_WEB_KEYS.filter((key) => {
+        const value = config[key];
+        return typeof value === "string" && value.trim().length > 0;
+      });
+
+      const adapters = registry.list();
+      const binaryNames = new Set<string>(STANDARD_BINARIES);
+      const serviceSpecs: ServiceRequirement[] = [];
+      const seenServices = new Set<string>();
+
+      for (const adapter of adapters) {
+        for (const opt of adapter.requirements.anyOf ?? []) {
+          for (const bin of opt.binaries ?? []) {
+            binaryNames.add(bin);
+          }
+          if (opt.service) {
+            const url = resolveServiceUrl(opt.service, config);
+            const key = `${opt.service.name}|${url}`;
+            if (!seenServices.has(key)) {
+              seenServices.add(key);
+              serviceSpecs.push(opt.service);
+            }
+          }
+        }
+      }
+
+      const binaries = Array.from(binaryNames).map((name) => ({
+        name,
+        available: platform.hasBinary(name),
+      }));
+
+      const services: Array<{ name: string; url: string; reachable: boolean }> = [];
+      for (const service of serviceSpecs) {
+        const url = redact(resolveServiceUrl(service, config), config);
+        const reachable = platform.hasService ? await platform.hasService(service, config) : false;
+        services.push({ name: service.name, url, reachable });
+      }
+
+      const probe: ReadinessProbe = {
+        config,
+        hasBinary: platform.hasBinary,
+        hasService: platform.hasService,
+      };
+
+      const sources: Array<{
+        name: string;
+        displayName: string;
+        tier: 0 | 1 | 2;
+        ready: boolean;
+        missing: string;
+      }> = [];
+      for (const adapter of adapters) {
+        const readiness = await checkReadiness(adapter, probe);
+        sources.push({
+          name: adapter.name,
+          displayName: adapter.displayName,
+          tier: adapter.tier,
+          ready: readiness.ready,
+          missing: describeMissing(readiness),
+        });
+      }
+
+      const report = {
+        version: platform.version,
+        nodeVersion: platform.nodeVersion ?? "unknown",
+        configDir: rawConfigDir,
+        files: {
+          envFile: { path: envPath, exists: exists(envPath) },
+          configFile: { path: configPath, exists: exists(configPath) },
+        },
+        webBackend: {
+          selected: appConfig.webBackend ?? "auto",
+          configuredKeys,
+        },
+        binaries,
+        services,
+        plugins: {
+          configured: configuredPlugins,
+          loaded: loadedPlugins,
+        },
+        sources,
+      };
+
+      if (options.json) {
+        platform.writeOut(`${JSON.stringify(report, null, 2)}\n`);
+      } else {
+        platform.writeOut(formatDoctorText(report));
+      }
+      exitCode = 0;
+    });
+
+  const adapterCmd = program.command("adapter").description("Adapter development helpers");
+  adapterCmd
+    .command("new")
+    .argument("<name>", "Adapter identifier (lowercase letters, digits, and underscores)")
+    .description("Scaffold a new adapter, test, and fixture")
+    .action((name: string) => {
+      if (!platform.scaffoldAdapter) {
+        platform.writeErr("Adapter scaffolding is not supported in this runtime\n");
+        exitCode = 2;
+        return;
+      }
+      try {
+        const result = platform.scaffoldAdapter(name);
+        platform.writeOut(`Created adapter "${name}":\n`);
+        for (const file of result.createdFiles) {
+          platform.writeOut(`  ${file}\n`);
+        }
+        platform.writeOut("Next: register the adapter in src/adapters/index.ts and run tests.\n");
+        exitCode = 0;
+      } catch (err) {
+        platform.writeErr(`${redact(errorMessage(err), platform.env)}\n`);
+        exitCode = 2;
+      }
+    });
+
+  program
     .argument("[query]", "Search query")
     .option("--sources <list>", "Comma-separated list of sources")
     .option("--days <n>", "Look back N days (UTC)")
@@ -265,6 +518,13 @@ export async function runCli(argv: string[], platform: CliPlatform): Promise<num
         platform.writeErr(`${redact(msg, config)}\n`);
         exitCode = code;
       };
+
+      const regResult = await loadRegistry(platform, appConfig, config);
+      if (!regResult.ok) {
+        fail(2, regResult.error);
+        return;
+      }
+      const { registry } = regResult;
 
       if (!query || !query.trim()) {
         fail(2, "Missing required query argument");

@@ -412,4 +412,271 @@ describe("runCli", () => {
     expect(JSON.parse(lines[1] ?? "")).toHaveProperty("_meta");
     expect(p.getErr()).toBe("");
   });
+
+  it("doctor outputs diagnostics in text and --json without leaking secret values", async () => {
+    const bskySecret = "bsky-super-secret-password-999";
+    const braveSecret = "brave-super-secret-key-888";
+    const xSecret = "x-bearer-secret-token-777";
+
+    const adapters: Adapter[] = [
+      {
+        name: "bluesky",
+        displayName: "Bluesky",
+        description: "Bluesky search",
+        tier: 1,
+        requirements: { anyOf: [{ env: ["BSKY_HANDLE", "BSKY_APP_PASSWORD"] }] },
+        search: async () => ({
+          items: [],
+          status: { source: "bluesky", state: "no-results", attempted: true },
+        }),
+      },
+      {
+        name: "x",
+        displayName: "X",
+        description: "X search",
+        tier: 2,
+        requirements: { anyOf: [{ env: ["X_BEARER_TOKEN"] }] },
+        search: async () => ({ items: [], status: { source: "x", state: "no-results", attempted: true } }),
+      },
+      {
+        name: "xiaohongshu",
+        displayName: "Xiaohongshu",
+        description: "XHS search",
+        tier: 2,
+        requirements: {
+          anyOf: [
+            {
+              service: {
+                name: "xiaohongshu-mcp",
+                defaultUrl: "http://localhost:18060",
+                envUrlVar: "XIAOHONGSHU_API_BASE",
+              },
+            },
+          ],
+        },
+        search: async () => ({
+          items: [],
+          status: { source: "xiaohongshu", state: "no-results", attempted: true },
+        }),
+      },
+    ];
+
+    const sharedOver: Partial<Parameters<typeof runCli>[1]> = {
+      adapters,
+      nodeVersion: "v22.11.0",
+      configDir: () => "/home/dev/.config/panseek/",
+      fileExists: (path) => path.endsWith(".env"),
+      hasBinary: (name) => name === "yt-dlp",
+      hasService: async (service) => service.name === "xiaohongshu-mcp",
+      loadNodeConfig: () => ({
+        envLayers: [
+          {
+            name: ".env",
+            values: {
+              BSKY_HANDLE: "alice.bsky.social",
+              BSKY_APP_PASSWORD: bskySecret,
+              BRAVE_API_KEY: braveSecret,
+              X_BEARER_TOKEN: xSecret,
+              XIAOHONGSHU_API_BASE: "http://localhost:19000",
+            },
+          },
+        ],
+        appConfig: { webBackend: "brave" },
+      }),
+    };
+
+    // Text mode
+    const pText = makePlatform(sharedOver);
+    expect(await runCli(["doctor"], pText.platform)).toBe(0);
+    const textOut = pText.getOut();
+    expect(textOut).toContain("0.0.1");
+    expect(textOut).toContain("v22.11.0");
+    expect(textOut).toContain("/home/dev/.config/panseek");
+    expect(textOut).toContain("brave");
+    expect(textOut).toContain("BRAVE_API_KEY");
+    expect(textOut).toContain("yt-dlp");
+    expect(textOut).toContain("gh");
+    expect(textOut).toContain("xiaohongshu-mcp");
+    expect(textOut).toContain("http://localhost:19000");
+    expect(textOut).toContain("bluesky");
+    expect(textOut).not.toContain(bskySecret);
+    expect(textOut).not.toContain(braveSecret);
+    expect(textOut).not.toContain(xSecret);
+
+    // JSON mode
+    const pJson = makePlatform(sharedOver);
+    expect(await runCli(["doctor", "--json"], pJson.platform)).toBe(0);
+    const rawJson = pJson.getOut();
+    expect(rawJson).not.toContain(bskySecret);
+    expect(rawJson).not.toContain(braveSecret);
+    expect(rawJson).not.toContain(xSecret);
+    const report = JSON.parse(rawJson);
+    expect(report).toMatchObject({
+      version: "0.0.1",
+      nodeVersion: "v22.11.0",
+      configDir: "/home/dev/.config/panseek/",
+      files: {
+        envFile: { path: "/home/dev/.config/panseek/.env", exists: true },
+        configFile: { path: "/home/dev/.config/panseek/config.json", exists: false },
+      },
+      webBackend: {
+        selected: "brave",
+        configuredKeys: ["BRAVE_API_KEY"],
+      },
+      plugins: {
+        configured: [],
+        loaded: [],
+      },
+    });
+    expect(report.binaries).toEqual(
+      expect.arrayContaining([
+        { name: "yt-dlp", available: true },
+        { name: "gh", available: false },
+      ]),
+    );
+    expect(report.services).toEqual([
+      { name: "xiaohongshu-mcp", url: "http://localhost:19000", reachable: true },
+    ]);
+    expect(report.sources).toEqual([
+      expect.objectContaining({ name: "bluesky", tier: 1, ready: true, missing: "" }),
+      expect.objectContaining({ name: "x", tier: 2, ready: true, missing: "" }),
+      expect.objectContaining({ name: "xiaohongshu", tier: 2, ready: true, missing: "" }),
+    ]);
+  });
+
+  it("doctor exits 2 when config.json is invalid", async () => {
+    const p = makePlatform({
+      adapters: noNetworkAdapters,
+      loadNodeConfig: () => {
+        throw new Error("Invalid config.json");
+      },
+    });
+    expect(await runCli(["doctor"], p.platform)).toBe(2);
+    expect(p.getErr()).toContain("config.json");
+  });
+
+  it("adapter new scaffolds files and prints registration reminder", async () => {
+    const p = makePlatform({
+      adapters: noNetworkAdapters,
+      scaffoldAdapter: (name) => ({
+        createdFiles: [
+          `src/adapters/${name}/index.ts`,
+          `tests/adapters/${name}.test.ts`,
+          `tests/fixtures/${name}.json`,
+        ],
+      }),
+    });
+    expect(await runCli(["adapter", "new", "foo"], p.platform)).toBe(0);
+    expect(p.getOut()).toContain("src/adapters/foo/index.ts");
+    expect(p.getOut()).toContain("tests/adapters/foo.test.ts");
+    expect(p.getOut()).toContain("tests/fixtures/foo.json");
+    expect(p.getOut()).toContain("src/adapters/index.ts");
+  });
+
+  it("adapter new exits 2 on invalid name or missing scaffoldAdapter helper", async () => {
+    const pBad = makePlatform({
+      adapters: noNetworkAdapters,
+      scaffoldAdapter: () => {
+        throw new Error('Invalid adapter name "../bad"');
+      },
+    });
+    expect(await runCli(["adapter", "new", "../bad"], pBad.platform)).toBe(2);
+    expect(pBad.getErr()).toContain("../bad");
+
+    const pMissing = makePlatform({
+      adapters: noNetworkAdapters,
+      scaffoldAdapter: undefined,
+    });
+    expect(await runCli(["adapter", "new", "foo"], pMissing.platform)).toBe(2);
+    expect(pMissing.getErr().length).toBeGreaterThan(0);
+  });
+
+  it("loads appConfig.plugins in sources, search, and doctor", async () => {
+    const pluginAdapter: Adapter = {
+      name: "acme",
+      displayName: "Acme",
+      description: "Acme plugin",
+      tier: 0,
+      requirements: {},
+      search: async () => ({
+        items: [{ source: "acme", id: "1", url: "https://acme.test/1", title: "Plugin Hit", snippet: "ok" }],
+        status: { source: "acme", state: "ok", attempted: true },
+      }),
+    };
+    const over: Partial<Parameters<typeof runCli>[1]> = {
+      adapters: noNetworkAdapters,
+      loadNodeConfig: () => ({
+        envLayers: [{ name: "env", values: {} }],
+        appConfig: { plugins: ["./acme.mjs"] },
+      }),
+      loadPlugins: async (specifiers) => {
+        expect(specifiers).toEqual(["./acme.mjs"]);
+        return [pluginAdapter];
+      },
+    };
+
+    const pSources = makePlatform(over);
+    expect(await runCli(["sources", "--json"], pSources.platform)).toBe(0);
+    expect(JSON.parse(pSources.getOut())).toEqual([
+      expect.objectContaining({ name: "acme", tier: 0, ready: true }),
+    ]);
+
+    const pSearch = makePlatform(over);
+    expect(await runCli(["q", "--sources", "acme", "--format", "json"], pSearch.platform)).toBe(0);
+    expect(JSON.parse(pSearch.getOut()).results).toEqual([
+      expect.objectContaining({ source: "acme", title: "Plugin Hit" }),
+    ]);
+
+    const pDoctor = makePlatform(over);
+    expect(await runCli(["doctor", "--json"], pDoctor.platform)).toBe(0);
+    expect(JSON.parse(pDoctor.getOut()).plugins).toEqual({
+      configured: ["./acme.mjs"],
+      loaded: ["acme"],
+    });
+  });
+
+  it("exits 2 when plugin loading fails, loadPlugins is missing, or plugin duplicates an adapter name", async () => {
+    const pMissing = makePlatform({
+      adapters: noNetworkAdapters,
+      loadNodeConfig: () => ({
+        envLayers: [{ name: "env", values: {} }],
+        appConfig: { plugins: ["./acme.mjs"] },
+      }),
+      loadPlugins: undefined,
+    });
+    expect(await runCli(["sources"], pMissing.platform)).toBe(2);
+    expect(pMissing.getErr().length).toBeGreaterThan(0);
+
+    const pLoadErr = makePlatform({
+      adapters: noNetworkAdapters,
+      loadNodeConfig: () => ({
+        envLayers: [{ name: "env", values: {} }],
+        appConfig: { plugins: ["./broken.mjs"] },
+      }),
+      loadPlugins: async () => {
+        throw new Error('Invalid plugin "./broken.mjs": "search" must be a function');
+      },
+    });
+    expect(await runCli(["q", "--sources", "broken"], pLoadErr.platform)).toBe(2);
+    expect(pLoadErr.getErr()).toContain("broken.mjs");
+
+    const dup: Adapter = {
+      name: "dup",
+      displayName: "Dup",
+      description: "Dup",
+      tier: 0,
+      requirements: {},
+      search: async () => ({ items: [], status: { source: "dup", state: "no-results", attempted: true } }),
+    };
+    const pDup = makePlatform({
+      adapters: [dup],
+      loadNodeConfig: () => ({
+        envLayers: [{ name: "env", values: {} }],
+        appConfig: { plugins: ["./dup.mjs"] },
+      }),
+      loadPlugins: async () => [dup],
+    });
+    expect(await runCli(["sources"], pDup.platform)).toBe(2);
+    expect(pDup.getErr()).toContain("Duplicate adapter name");
+  });
 });
