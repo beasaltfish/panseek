@@ -15,9 +15,13 @@ panseek sources
 panseek sources --json
 ```
 
-## CLI commands
+Check environment health (binaries, local services, plugins, and per-source readiness without printing secret values):
 
-Available in M1:
+```bash
+panseek doctor
+```
+
+## CLI commands
 
 ```bash
 panseek "query" [--sources web,hackernews] [--days 30] [--from YYYY-MM-DD --to YYYY-MM-DD]
@@ -25,49 +29,52 @@ panseek "query" [--sources web,hackernews] [--days 30] [--from YYYY-MM-DD --to Y
                 [--format table|md|json|ndjson] [--output FILE]
                 [--timeout 30] [--concurrency 6] [--verbose]
 panseek sources [--json]
+panseek doctor [--json]
+panseek setup [--sources list]
+panseek auth <source>
+panseek adapter new <name>
 ```
 
 Notes:
-- `--sources` accepts adapter aliases (for example, `hn` -> `hackernews`, `gh` -> `github`, `yt` -> `youtube`).
+- `--sources` accepts adapter aliases (for example, `hn` -> `hackernews`, `gh` -> `github`, `yt` -> `youtube`, `bsky` -> `bluesky`, `twitter` -> `x`, `tt` -> `tiktok`, `xhs` -> `xiaohongshu`).
 - Default window is the last 30 days in UTC. `--days` and `--from/--to` are mutually exclusive; `--from` and `--to` must be given together.
 - `--output FILE` writes the formatted report exclusively to `FILE`; in `table` mode, the status summary still prints to stderr.
-- Exit codes: `0` if at least one requested source ended in `ok`, `no-results`, or `partial` (also `--help`, `--version`, and `sources`); `2` for usage/config errors; `3` if every requested source was unavailable or failed.
-
-Planned for upcoming milestones (M2+):
-- `panseek doctor` — binary, service, endpoint, and active config checks (no secret values printed)
-- `panseek setup [--sources ...]` — opt-in interactive credential wizard (TTY only; writes `~/.config/panseek/.env` mode `0600`)
-- `panseek auth <source>` — configure or update credentials for a single source
-- `panseek adapter new <name>` — scaffold a new adapter with tests and fixture
+- `panseek setup` and `panseek auth <source>` are opt-in interactive wizards (TTY only). In non-TTY environments they exit `0` and print env var / `.env` setup hints without prompting. Validated credentials are saved to `~/.config/panseek/.env` (mode `0600`).
+- `panseek adapter new <name>` scaffolds `src/adapters/<name>/index.ts`, `tests/adapters/<name>.test.ts`, and `tests/fixtures/<name>.json`.
+- Exit codes: `0` if at least one requested source ended in `ok`, `no-results`, or `partial` (also `--help`, `--version`, `sources`, `doctor`, `setup`, `auth`, and `adapter new` on success); `2` for usage/config errors; `3` if every requested source was unavailable or failed.
 
 ## Sources
 
-### Available now (M1)
+All 14 built-in v1 sources are registered: 10 Tier 0 (keyless), 1 Tier 1 (free account), and 3 Tier 2 (optional credential / cookie / local service). Unconfigured Tier 1/2 sources report `skipped-unconfigured` (never `no-results`).
 
-All 10 built-in sources are Tier 0 (keyless by default).
+### Tier 0 — Keyless
 
-| Source | Alias | Tier | Search mechanism | Auth / dependency |
-|---|---|---|---|---|
-| `web` | — | 0 | Keyless ladder: Brave HTML (only for `site:reddit.com`) -> DuckDuckGo HTML -> Startpage HTML -> optional SearXNG JSON | None required (optional `PANSEEK_SEARXNG_URL`, `PANSEEK_SEARXNG_FIRST`) |
-| `hackernews` | `hn` | 0 | Algolia API (`search` + `search_by_date`) + Firebase item API for top comments | None |
-| `reddit` | — | 0 | Keyless web discovery (`site:reddit.com`) + Arctic Shift archive enrichment | None |
-| `github` | `gh` | 0 | `api.github.com` search repos, issues, and pull requests | Optional `GITHUB_TOKEN` for higher rate limits |
-| `arxiv` | — | 0 | arXiv Atom API (`export.arxiv.org/api/query`) | None |
-| `polymarket` | `pm` | 0 | Gamma API prediction markets and odds | None |
-| `news_rss` | `news`, `rss` | 0 | Google News RSS (primary) + Bing News RSS failover | None |
-| `devto` | `dev` | 0 | Forem public API articles and comments | None |
-| `youtube` | `yt` | 0 | `yt-dlp` video search and VTT captions | `yt-dlp` binary |
-| `podcasts` | `pod` | 0 | `yt-dlp` long-form podcast search and timestamped VTT highlights | `yt-dlp` binary |
-
-### Planned M2 sources
-
-Tier 1 = free account credential; Tier 2 = paid key / cookie / local service.
-
-| Source | Tier | Search mechanism | Auth / dependency |
+| Source | Alias | Search mechanism | Auth / dependency |
 |---|---|---|---|
-| `bluesky` | 1 | AT Protocol login (`createSession`) + `searchPosts` | `BSKY_HANDLE`, `BSKY_APP_PASSWORD` |
-| `x` | 2 | Ordered backends: `X_BEARER_TOKEN` -> `XAI_API_KEY` -> cookie jar (`AUTH_TOKEN`+`CT0`, or explicit browser-cookie consent with `PANSEEK_BROWSER_CONSENT=true` + `PANSEEK_FROM_BROWSER=<browser>`; macOS/Linux in v1) | Any one of the above |
-| `tiktok` | 2 | ScrapeCreators keyword search + captions/comments; keyless fallback: web discovery (`site:tiktok.com`) + `yt-dlp` | `SCRAPECREATORS_API_KEY`; fallback needs `yt-dlp` |
-| `xiaohongshu` | 2 | Local xiaohongshu-mcp REST service (default `http://localhost:18060`) | `XIAOHONGSHU_API_BASE` (optional), running service |
+| `web` | — | Keyless ladder: Brave HTML (only for `site:reddit.com`) -> DuckDuckGo HTML -> Startpage HTML -> optional SearXNG JSON (or paid backend when configured) | None required (optional `BRAVE_API_KEY`, `EXA_API_KEY`, `SERPER_API_KEY`, `PARALLEL_API_KEY`, `PANSEEK_SEARXNG_URL`, `PANSEEK_SEARXNG_FIRST`) |
+| `hackernews` | `hn` | Algolia API (`search` + `search_by_date`) + Firebase item API for top comments | None |
+| `reddit` | — | Keyless web discovery (`site:reddit.com`) + Arctic Shift archive enrichment | None |
+| `github` | `gh` | `api.github.com` search repos, issues, and pull requests | Optional `GITHUB_TOKEN` for higher rate limits |
+| `arxiv` | — | arXiv Atom API (`export.arxiv.org/api/query`) | None |
+| `polymarket` | `pm` | Gamma API prediction markets and odds | None |
+| `news_rss` | `news`, `rss` | Google News RSS (primary) + Bing News RSS failover | None |
+| `devto` | `dev` | Forem public API articles and comments | None |
+| `youtube` | `yt` | `yt-dlp` video search and VTT captions | `yt-dlp` binary |
+| `podcasts` | `pod` | `yt-dlp` long-form podcast search and timestamped VTT highlights | `yt-dlp` binary |
+
+### Tier 1 — Free account
+
+| Source | Alias | Search mechanism | Auth / dependency |
+|---|---|---|---|
+| `bluesky` | `bsky` | AT Protocol login (`createSession`) + `searchPosts` | `BSKY_HANDLE`, `BSKY_APP_PASSWORD` (optional `BSKY_SERVICE`) |
+
+### Tier 2 — Optional credential / local service
+
+| Source | Alias | Search mechanism | Auth / dependency |
+|---|---|---|---|
+| `x` | `twitter` | Ordered backends: `X_BEARER_TOKEN` -> `XAI_API_KEY` -> cookie jar (`AUTH_TOKEN` + `CT0`, or explicit consent with `PANSEEK_BROWSER_CONSENT=true` + `PANSEEK_FROM_BROWSER=<browser>`; macOS/Linux in v1) | Any one of the above |
+| `tiktok` | `tt` | ScrapeCreators keyword search; keyless fallback via web discovery (`site:tiktok.com`) + `yt-dlp` | `SCRAPECREATORS_API_KEY`; fallback needs `yt-dlp` |
+| `xiaohongshu` | `xhs` | Local xiaohongshu-mcp REST service (default `http://localhost:18060`) | Running service (optional `XIAOHONGSHU_API_BASE`) |
 
 ## Library API
 
@@ -75,7 +82,7 @@ panseek publishes dual ESM entrypoints (Node >= 20):
 
 ### `panseek` (Node default)
 
-Automatically loads `~/.config/panseek/.env` and `~/.config/panseek/config.json` (when not overridden) and probes `PATH` for binaries:
+Automatically loads `~/.config/panseek/.env`, `~/.config/panseek/config.json` (including external `plugins`), and probes `PATH` / local services / browser cookies when not overridden:
 
 ```ts
 import { search } from "panseek";
@@ -92,7 +99,7 @@ console.log(report.results, report.sources);
 
 ### `panseek/core` (pure / Edge-safe, zero `node:*` imports)
 
-Suitable for Cloudflare Workers, Vercel Edge, and isolated tests. Pass `env`, `fetch`, `adapters`, `configLayers`, `appConfig`, `hasBinary`, or `webSearch` explicitly:
+Suitable for Cloudflare Workers, Vercel Edge, and isolated tests. Pass `env`, `fetch`, `adapters`, `configLayers`, `appConfig`, `hasBinary`, `hasService`, or `webSearch` explicitly:
 
 ```ts
 import { search } from "panseek/core";
@@ -111,13 +118,14 @@ panseek keeps two distinct configuration layers under `~/.config/panseek` (overr
 
 1. **Flat env / credentials (`.env`)**: `process.env` overrides values loaded from `.env`.
    - `PANSEEK_CONFIG_DIR` — override the config directory (default `~/.config/panseek`).
-   - `PANSEEK_SEARXNG_URL` — optional SearXNG instance base URL for JSON web search.
-   - `PANSEEK_SEARXNG_FIRST` — set to `1` / `true` / `yes` / `on` to query SearXNG before DuckDuckGo/Startpage.
+   - Paid web backends (priority order when `webBackend` is omitted or `"auto"`): `BRAVE_API_KEY`, `EXA_API_KEY`, `SERPER_API_KEY`, `PARALLEL_API_KEY`.
+   - Keyless web search: `PANSEEK_SEARXNG_URL`, `PANSEEK_SEARXNG_FIRST` (`1` / `true` / `yes` / `on`).
+   - Tier 1/2 source credentials: `BSKY_HANDLE`, `BSKY_APP_PASSWORD`, `BSKY_SERVICE`, `X_BEARER_TOKEN`, `XAI_API_KEY`, `AUTH_TOKEN`, `CT0`, `PANSEEK_BROWSER_CONSENT`, `PANSEEK_FROM_BROWSER`, `SCRAPECREATORS_API_KEY`, `XIAOHONGSHU_API_BASE`.
 2. **Structured app settings (`config.json`)**: validated non-secret JSON only.
    - `defaultSources`: `string[]` — default sources (aliases supported).
    - `timeouts`: `Record<string, number>` — per-source timeout overrides in seconds (canonical names beat aliases).
-   - `webBackend`: `string` — reserved for selecting a web backend.
-   - `plugins`: `string[]` — reserved for external adapter plugins.
+   - `webBackend`: `string` — select web backend explicitly: `"auto"` (default), `"brave"`, `"exa"`, `"serper"`, `"parallel"`, `"keyless"`, or `"searxng"`.
+   - `plugins`: `string[]` — ESM module specifiers or relative paths exporting a valid `Adapter` (`export default` or `export const adapter`).
 
 Secrets matching `KEY|TOKEN|SECRET|PASSWORD|AUTH|COOKIE|^CT0$` (plus `Bearer ...` and `Cookie: ...` patterns) are automatically redacted from error messages, status details, and verbose logs.
 

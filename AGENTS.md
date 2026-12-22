@@ -9,12 +9,15 @@
 - `pnpm format` — run `biome format --write .`
 
 ## Repository Layout
-- `src/index.ts` — Node default library entry (`panseek`), loads `~/.config/panseek` config and PATH binary probe when omitted
+- `src/index.ts` — Node default library entry (`panseek`), loads `~/.config/panseek` config, plugins, PATH binary probe, service probe, and browser-cookie reader when omitted
 - `src/bin.ts` — CLI executable entry (`#!/usr/bin/env node`), wires real Node `CliPlatform` into `runCli`
-- `src/cli.ts` — testable CLI command, flag parsing, exit-code, and output logic
-- `src/core/` — runtime-agnostic core (`index.ts`, `types.ts`, `window.ts`, `config.ts`, `http.ts`, `registry.ts`, `runner.ts`, `pacing.ts`, `websearch.ts`, `normalize.ts`, `rank.ts`, `output.ts`)
-- `src/platform/` — Node-only helpers (`node-config.ts`, `binaries.ts`, `exec.ts`)
-- `src/adapters/` — 10 built-in Tier-0 adapters (`web/`, `hackernews/`, `reddit/`, `github/`, `arxiv/`, `polymarket/`, `news_rss/`, `devto/`, `youtube/`, `podcasts/`, registered in `index.ts`)
+- `src/cli.ts` — testable CLI commands (`search`, `sources`, `doctor`, `setup`, `auth`, `adapter new`), flag parsing, exit-code, and output logic
+- `src/core/` — runtime-agnostic core (`index.ts`, `types.ts`, `window.ts`, `config.ts`, `http.ts`, `registry.ts`, `runner.ts`, `pacing.ts`, `websearch.ts`, `normalize.ts`, `rank.ts`, `output.ts`, `wizard.ts`)
+- `src/platform/` — Node-only helpers (`node-config.ts`, `binaries.ts`, `exec.ts`, `services.ts`, `env-file.ts`, `browser-cookies.ts`, `plugins.ts`, `scaffold.ts`, `tty.ts`)
+- `src/adapters/` — 14 built-in v1 adapters registered in `index.ts`:
+  - Tier 0 (10): `web/`, `hackernews/`, `reddit/`, `github/`, `arxiv/`, `polymarket/`, `news_rss/`, `devto/`, `youtube/`, `podcasts/`
+  - Tier 1 (1): `bluesky/`
+  - Tier 2 (3): `x/`, `tiktok/`, `xiaohongshu/`
 - `tests/` — Vitest unit, fixture, contract, CLI, and runtime-boundary tests (`tests/core/boundary.test.ts`); opt-in live checks live under `tests/live/`
 
 ## Invariants
@@ -26,9 +29,10 @@
 - Node-only code lives in `src/platform/*`, `src/index.ts`, and `src/bin.ts`.
 - Time window: default last 30 days UTC (`since = today - 30d`, `until = today`, inclusive). `--days N` or `--from/--to` (given together, mutually exclusive with `--days`). Structured feeds drop undated items; web search adapters keep undated items with `metadata.dateUnknown = true` when `since <= today && today <= until`.
 - Defaults: `limit = 20`, `depth = "default"`, per-adapter timeout (`--timeout` > `config.json` `timeouts` > `adapter.defaultTimeoutMs` > `30_000ms`), overall budget `120_000ms`, `concurrency = 6`.
-- Status vocabulary (exact): `ok`, `no-results`, `partial`, `rate-limited`, `auth-failed`, `unreachable`, `timeout`, `schema-drift`, `skipped-unconfigured`, `error`.
-- Exit codes: `0` at least one requested source ended in `ok`, `no-results`, or `partial` (also `--help` / `--version` / `sources`); `2` usage/config error; `3` every requested source was unavailable or failed (or zero ready sources).
+- Status vocabulary (exact): `ok`, `no-results`, `partial`, `rate-limited`, `auth-failed`, `unreachable`, `timeout`, `schema-drift`, `skipped-unconfigured`, `error`. Tier 1/2 sources missing credentials MUST report `skipped-unconfigured` (never `no-results`).
+- Exit codes: `0` at least one requested source ended in `ok`, `no-results`, or `partial` (also `--help`, `--version`, `sources`, `doctor`, `setup`, `auth`, `adapter new`); `2` usage/config error; `3` every requested source was unavailable or failed (or zero ready sources).
 - Config has two distinct layers: flat `env` (`process.env` > `~/.config/panseek/.env`) and structured `AppConfig` (`~/.config/panseek/config.json`: `defaultSources`, `timeouts`, `webBackend`, `plugins`; no secrets).
+- Browser cookies for X require explicit `PANSEEK_BROWSER_CONSENT=true` + `PANSEEK_FROM_BROWSER=<browser>`, are read in-memory only, and are never written to disk or logs.
 - Secrets matching `KEY|TOKEN|SECRET|PASSWORD|AUTH|COOKIE|^CT0$` (and `Bearer ...` / `Cookie: ...` patterns) must be redacted via `redact()`.
 - Avoid `!` non-null assertions (`style/noNonNullAssertion` in Biome).
 - Single agent guide: keep instructions here in `AGENTS.md`; do not create `CLAUDE.md`.
