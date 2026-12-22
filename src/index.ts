@@ -23,8 +23,10 @@ import type {
   Window,
 } from "./core/index.js";
 import { makeHasBinary } from "./platform/binaries.js";
+import { makeReadBrowserCookies } from "./platform/browser-cookies.js";
 import { makeExec } from "./platform/exec.js";
 import { loadNodeConfig } from "./platform/node-config.js";
+import { makeHasService } from "./platform/services.js";
 
 export type {
   Adapter,
@@ -57,6 +59,8 @@ export async function search(options: SearchOptions, runtime?: SearchRuntime): P
     configLayers: runtime?.configLayers ?? loaded?.envLayers,
     appConfig: runtime?.appConfig ?? loaded?.appConfig,
     hasBinary: runtime?.hasBinary ?? makeHasBinary(runtime?.env),
+    hasService: runtime?.hasService ?? makeHasService(),
     exec: runtime?.exec ?? makeExec(),
+    readBrowserCookies: runtime?.readBrowserCookies ?? makeReadBrowserCookies(),
   });
 }

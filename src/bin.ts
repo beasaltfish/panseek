@@ -4,8 +4,10 @@ import { setTimeout as delay } from "node:timers/promises";
 import { type CliPlatform, runCli } from "./cli.js";
 import { VERSION } from "./core/config.js";
 import { makeHasBinary } from "./platform/binaries.js";
+import { makeReadBrowserCookies } from "./platform/browser-cookies.js";
 import { makeExec } from "./platform/exec.js";
 import { loadNodeConfig } from "./platform/node-config.js";
+import { makeHasService } from "./platform/services.js";
 
 const platform: CliPlatform = {
   env: process.env,
@@ -17,7 +19,9 @@ const platform: CliPlatform = {
     process.stderr.write(chunk);
   },
   hasBinary: makeHasBinary(),
+  hasService: makeHasService(),
   exec: makeExec(),
+  readBrowserCookies: makeReadBrowserCookies(),
   loadNodeConfig: () => loadNodeConfig(),
   writeFile: (path, data) => {
     writeFileSync(path, data, "utf8");
