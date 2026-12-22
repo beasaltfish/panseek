@@ -5,7 +5,21 @@ Search many platforms in one call. Zero LLM, no telemetry, read-only against pla
 ## Quick start
 
 ```bash
-npx panseek "topic"
+npx panseek "NVIDIA/garak" --sources github,news_rss,arxiv,hackernews --format md --limit 5
+```
+
+Example output (truncated — per-source statuses print to stderr):
+
+```text
+# panseek: NVIDIA/garak
+_Window: 2026-11-22 .. 2026-12-22_
+
+1. **[NVIDIA/garak](https://github.com/NVIDIA/garak)** (github)
+   2026-12-20 — LLM vulnerability scanner
+2. **[Release v0.10.0 · NVIDIA/garak](https://github.com/NVIDIA/garak/releases/tag/v0.10.0)** (github)
+   2026-12-18 — ...
+...
+sources: github ok (5) · news_rss ok (5) · arxiv no-results (0) · hackernews no-results (0)
 ```
 
 List available sources and their readiness:
@@ -38,10 +52,17 @@ panseek adapter new <name>
 Notes:
 - `--sources` accepts adapter aliases (for example, `hn` -> `hackernews`, `gh` -> `github`, `yt` -> `youtube`, `bsky` -> `bluesky`, `twitter` -> `x`, `tt` -> `tiktok`, `xhs` -> `xiaohongshu`).
 - Default window is the last 30 days in UTC. `--days` and `--from/--to` are mutually exclusive; `--from` and `--to` must be given together.
-- `--output FILE` writes the formatted report exclusively to `FILE`; in `table` mode, the status summary still prints to stderr.
+- `--output FILE` writes the formatted report exclusively to `FILE`; in `table` and `md` modes, the status summary still prints to stderr.
 - `panseek setup` and `panseek auth <source>` are opt-in interactive wizards (TTY only). In non-TTY environments they exit `0` and print env var / `.env` setup hints without prompting. Validated credentials are saved to `~/.config/panseek/.env` (mode `0600`).
 - `panseek adapter new <name>` scaffolds `src/adapters/<name>/index.ts`, `tests/adapters/<name>.test.ts`, and `tests/fixtures/<name>.json`.
 - Exit codes: `0` if at least one requested source ended in `ok`, `no-results`, or `partial` (also `--help`, `--version`, `sources`, `doctor`, `setup`, `auth`, and `adapter new` on success); `2` for usage/config errors; `3` if every requested source was unavailable or failed.
+
+### Output formats
+
+- `table` (default) — compact aligned columns (`#`, `source`, `title`, `url`) on stdout, plus `sources: ...` status summary on stderr.
+- `md` — Markdown report (`# panseek: <query>`, UTC window, numbered links with dates/snippets, and cross-source `also in ...` notes) on stdout, plus `sources: ...` status summary on stderr.
+- `json` — full `SearchReport` object (`query`, `window`, `results`, `sources`, `meta`).
+- `ndjson` — one JSON `ResultItem` per line followed by a final `_meta` summary line (`query`, `window`, `sources`, `meta`), convenient for streaming/piping to `jq`.
 
 ## Sources
 
@@ -112,6 +133,57 @@ const report = await search(
 
 Both entrypoints also re-export public types (`Adapter`, `AppConfig`, `ConfigLayer`, `Depth`, `ResultItem`, `SearchContext`, `SearchOptions`, `SearchReport`, `SearchRuntime`, `SourceState`, `SourceStatus`, `Window`, etc.), `UnknownSourceError`, `WindowError`, and `VERSION`.
 
+## Writing a plugin
+
+External plugins are standard ESM modules exporting a valid `Adapter` as `default` or named `adapter`. Save a plugin at `~/.config/panseek/my-plugin.mjs`:
+
+```js
+export default {
+  name: "my_plugin",
+  displayName: "My Plugin",
+  description: "Minimal custom search source",
+  tier: 0,
+  requirements: {},
+  async search(ctx) {
+    const items = [
+      {
+        source: "my_plugin",
+        id: "1",
+        url: `https://example.com/search?q=${encodeURIComponent(ctx.query)}`,
+        title: `Result for ${ctx.query}`,
+        snippet: "Fetched from my custom source.",
+        publishedAt: ctx.today,
+      },
+    ];
+    return {
+      items,
+      status: {
+        source: "my_plugin",
+        state: "ok",
+        attempted: true,
+        itemCount: items.length,
+      },
+    };
+  },
+};
+```
+
+Register it in `~/.config/panseek/config.json`:
+
+```json
+{
+  "plugins": ["./my-plugin.mjs"]
+}
+```
+
+Then run a search against it:
+
+```bash
+panseek "typescript" --sources my_plugin
+```
+
+Relative plugin paths (`./`, `../`) are resolved relative to `~/.config/panseek` (or `PANSEEK_CONFIG_DIR`). Plugin `name` values must match `/^[a-z][a-z0-9_]*$/`.
+
 ## Configuration
 
 panseek keeps two distinct configuration layers under `~/.config/panseek` (override with `PANSEEK_CONFIG_DIR`):
@@ -140,9 +212,14 @@ pnpm test:live   # optional manual smoke check against live keyless HTTP endpoin
 pnpm typecheck
 pnpm lint
 pnpm build
+pnpm check:edge  # verify dist/core/index.js has zero node:* or full cheerio imports
 ```
 
 All CI tests (`pnpm test`) are fixture-based, exclude `tests/live/**`, and make no live network calls.
+
+## Contributing
+
+Contributions are welcome! See [CONTRIBUTING.md](./CONTRIBUTING.md) for development setup, the "add an adapter in 30 minutes" guide, architecture invariants, and the PR review checklist. Release history lives in [CHANGELOG.md](./CHANGELOG.md).
 
 ## License
 
