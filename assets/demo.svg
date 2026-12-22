@@ -1,9 +1,92 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 500" width="1040" height="500" role="img" aria-label="panseek CLI terminal demo showing multi-platform search results and honest per-source statuses">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 500" width="1040" height="500" role="img" aria-label="Animated panseek CLI terminal demo showing multi-platform search results and honest per-source statuses">
   <defs>
+    <style>
+      /* 11s smooth infinite loop with progressive reveal */
+      @keyframes type-cmd1 {
+        0%, 2% { transform: scaleX(0); }
+        16%, 94% { transform: scaleX(1); }
+        98%, 100% { transform: scaleX(0); }
+      }
+      @keyframes reveal-header {
+        0%, 17% { opacity: 0; }
+        20%, 94% { opacity: 1; }
+        98%, 100% { opacity: 0; }
+      }
+      @keyframes reveal-r1 {
+        0%, 21% { opacity: 0; transform: translateY(4px); }
+        25%, 94% { opacity: 1; transform: translateY(0); }
+        98%, 100% { opacity: 0; }
+      }
+      @keyframes reveal-r2 {
+        0%, 25% { opacity: 0; transform: translateY(4px); }
+        29%, 94% { opacity: 1; transform: translateY(0); }
+        98%, 100% { opacity: 0; }
+      }
+      @keyframes reveal-r3 {
+        0%, 29% { opacity: 0; transform: translateY(4px); }
+        33%, 94% { opacity: 1; transform: translateY(0); }
+        98%, 100% { opacity: 0; }
+      }
+      @keyframes reveal-r4 {
+        0%, 33% { opacity: 0; transform: translateY(4px); }
+        37%, 94% { opacity: 1; transform: translateY(0); }
+        98%, 100% { opacity: 0; }
+      }
+      @keyframes reveal-r5 {
+        0%, 37% { opacity: 0; transform: translateY(4px); }
+        41%, 94% { opacity: 1; transform: translateY(0); }
+        98%, 100% { opacity: 0; }
+      }
+      @keyframes reveal-footer {
+        0%, 43% { opacity: 0; }
+        47%, 94% { opacity: 1; }
+        98%, 100% { opacity: 0; }
+      }
+      @keyframes type-cmd2 {
+        0%, 54% { transform: scaleX(0); }
+        66%, 94% { transform: scaleX(1); }
+        98%, 100% { transform: scaleX(0); }
+      }
+      @keyframes reveal-honest {
+        0%, 67% { opacity: 0; transform: translateY(4px); }
+        72%, 94% { opacity: 1; transform: translateY(0); }
+        98%, 100% { opacity: 0; }
+      }
+      @keyframes blink-cursor {
+        0%, 49% { opacity: 1; }
+        50%, 100% { opacity: 0; }
+      }
+
+      .clip-cmd1 { transform-origin: 28px 0px; animation: type-cmd1 11s steps(62, end) infinite; }
+      .clip-cmd2 { transform-origin: 28px 0px; animation: type-cmd2 11s steps(56, end) infinite; }
+      .t-header { animation: reveal-header 11s ease-out infinite; }
+      .t-r1 { animation: reveal-r1 11s ease-out infinite; }
+      .t-r2 { animation: reveal-r2 11s ease-out infinite; }
+      .t-r3 { animation: reveal-r3 11s ease-out infinite; }
+      .t-r4 { animation: reveal-r4 11s ease-out infinite; }
+      .t-r5 { animation: reveal-r5 11s ease-out infinite; }
+      .t-footer { animation: reveal-footer 11s ease-out infinite; }
+      .t-honest { animation: reveal-honest 11s ease-out infinite; }
+      .cursor { animation: blink-cursor 1s step-end infinite; }
+
+      @media (prefers-reduced-motion: reduce) {
+        .clip-cmd1, .clip-cmd2 { transform: scaleX(1); animation: none; }
+        .t-header, .t-r1, .t-r2, .t-r3, .t-r4, .t-r5, .t-footer, .t-honest { opacity: 1; animation: none; }
+        .cursor { animation: none; }
+      }
+    </style>
+
     <linearGradient id="term-header" x1="0%" y1="0%" x2="0%" y2="100%">
       <stop offset="0%" stop-color="#1E293B" />
       <stop offset="100%" stop-color="#161F30" />
     </linearGradient>
+
+    <clipPath id="cmd1-mask">
+      <rect class="clip-cmd1" x="28" y="54" width="960" height="32" />
+    </clipPath>
+    <clipPath id="cmd2-mask">
+      <rect class="clip-cmd2" x="28" y="376" width="960" height="32" />
+    </clipPath>
   </defs>
 
   <!-- Outer window -->
@@ -18,95 +101,117 @@
 
   <!-- Terminal body -->
   <g font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="14">
-    <!-- Command 1 -->
-    <text x="28" y="76">
-      <tspan fill="#34D399" font-weight="700">$</tspan>
-      <tspan fill="#F8FAFC"> npx panseek </tspan>
-      <tspan fill="#FDE68A">"local llm"</tspan>
-      <tspan fill="#7DD3FC"> --sources</tspan>
-      <tspan fill="#E2E8F0"> github,hn,reddit,arxiv,news</tspan>
-      <tspan fill="#7DD3FC"> --days</tspan>
-      <tspan fill="#E2E8F0"> 7</tspan>
-      <tspan fill="#7DD3FC"> --limit</tspan>
-      <tspan fill="#E2E8F0"> 5</tspan>
-    </text>
+    <!-- Command 1 (typed) -->
+    <g clip-path="url(#cmd1-mask)">
+      <text x="28" y="76">
+        <tspan fill="#34D399" font-weight="700">$</tspan>
+        <tspan fill="#F8FAFC"> npx panseek </tspan>
+        <tspan fill="#FDE68A">"local llm"</tspan>
+        <tspan fill="#7DD3FC"> --sources</tspan>
+        <tspan fill="#E2E8F0"> github,hn,arxiv,reddit,news</tspan>
+        <tspan fill="#7DD3FC"> --days</tspan>
+        <tspan fill="#E2E8F0"> 7</tspan>
+        <tspan fill="#7DD3FC"> --limit</tspan>
+        <tspan fill="#E2E8F0"> 5</tspan>
+      </text>
+    </g>
 
-    <!-- Table header -->
-    <text x="28" y="114" fill="#64748B" font-weight="700">#   SOURCE      TITLE                                                    URL</text>
-    <line x1="28" y1="124" x2="1012" y2="124" stroke="#1E293B" stroke-width="1" />
+    <!-- Table header (explicit column x coordinates — never collapses!) -->
+    <g class="t-header" fill="#64748B" font-size="12.5" font-weight="700">
+      <text x="28" y="114">#</text>
+      <text x="58" y="114">SOURCE</text>
+      <text x="168" y="114">TITLE</text>
+      <text x="724" y="114">URL</text>
+      <line x1="28" y1="124" x2="1012" y2="124" stroke="#1E293B" stroke-width="1" />
+    </g>
 
-    <!-- Row 1 -->
-    <text x="28" y="150" fill="#64748B">1</text>
-    <rect x="60" y="135" width="72" height="20" rx="4" fill="#1E293B" />
-    <text x="68" y="150" fill="#E2E8F0" font-size="12.5">github</text>
-    <text x="152" y="150" fill="#F8FAFC">ggml-org/llama.cpp — LLM inference in C/C++ <tspan fill="#38BDF8" font-size="12">(+hn)</tspan></text>
-    <text x="720" y="150" fill="#64748B" font-size="13">github.com/ggml-org/llama.cpp</text>
+    <!-- Row 1: GitHub (+hn dedup) -->
+    <g class="t-r1">
+      <text x="28" y="150" fill="#64748B">1</text>
+      <rect x="58" y="135" width="96" height="20" rx="4" fill="#1E293B" />
+      <text x="106" y="149.5" text-anchor="middle" fill="#E2E8F0" font-size="12">github</text>
+      <text x="168" y="150" fill="#F8FAFC">ggml-org/llama.cpp — LLM inference in C/C++ <tspan fill="#38BDF8" font-size="12">(+hn)</tspan></text>
+      <text x="724" y="150" fill="#64748B" font-size="12.5">github.com/ggml-org/llama.cpp</text>
+    </g>
 
-    <!-- Row 2 -->
-    <text x="28" y="182" fill="#64748B">2</text>
-    <rect x="60" y="167" width="84" height="20" rx="4" fill="#431407" />
-    <text x="68" y="182" fill="#FDBA74" font-size="12.5">hackernews</text>
-    <text x="152" y="182" fill="#F8FAFC">Running quantized 32B models at 45 tok/s on 24GB RAM</text>
-    <text x="720" y="182" fill="#64748B" font-size="13">news.ycombinator.com/item?id=42...</text>
+    <!-- Row 2: Hacker News -->
+    <g class="t-r2">
+      <text x="28" y="182" fill="#64748B">2</text>
+      <rect x="58" y="167" width="96" height="20" rx="4" fill="#431407" />
+      <text x="106" y="181.5" text-anchor="middle" fill="#FDBA74" font-size="12">hackernews</text>
+      <text x="168" y="182" fill="#F8FAFC">Running quantized 32B models at 45 tok/s on 24GB RAM</text>
+      <text x="724" y="182" fill="#64748B" font-size="12.5">news.ycombinator.com/item?id=42...</text>
+    </g>
 
-    <!-- Row 3 -->
-    <text x="28" y="214" fill="#64748B">3</text>
-    <rect x="60" y="199" width="72" height="20" rx="4" fill="#3B0764" />
-    <text x="68" y="214" fill="#D8B4FE" font-size="12.5">arxiv</text>
-    <text x="152" y="214" fill="#F8FAFC">Speculative Decoding for Edge-Deployed Local LLMs</text>
-    <text x="720" y="214" fill="#64748B" font-size="13">arxiv.org/abs/2612.04819</text>
+    <!-- Row 3: arXiv -->
+    <g class="t-r3">
+      <text x="28" y="214" fill="#64748B">3</text>
+      <rect x="58" y="199" width="96" height="20" rx="4" fill="#3B0764" />
+      <text x="106" y="213.5" text-anchor="middle" fill="#D8B4FE" font-size="12">arxiv</text>
+      <text x="168" y="214" fill="#F8FAFC">Speculative Decoding for Edge-Deployed Local LLMs</text>
+      <text x="724" y="214" fill="#64748B" font-size="12.5">arxiv.org/abs/2612.04819</text>
+    </g>
 
-    <!-- Row 4 -->
-    <text x="28" y="246" fill="#64748B">4</text>
-    <rect x="60" y="231" width="72" height="20" rx="4" fill="#450A0A" />
-    <text x="68" y="246" fill="#FCA5A5" font-size="12.5">reddit</text>
-    <text x="152" y="246" fill="#F8FAFC">r/LocalLLaMA: Weekly benchmark roundup &amp; KV cache tips</text>
-    <text x="720" y="246" fill="#64748B" font-size="13">reddit.com/r/LocalLLaMA/comments/...</text>
+    <!-- Row 4: Reddit -->
+    <g class="t-r4">
+      <text x="28" y="246" fill="#64748B">4</text>
+      <rect x="58" y="231" width="96" height="20" rx="4" fill="#450A0A" />
+      <text x="106" y="245.5" text-anchor="middle" fill="#FCA5A5" font-size="12">reddit</text>
+      <text x="168" y="246" fill="#F8FAFC">r/LocalLLaMA: Weekly benchmark roundup &amp; KV cache tips</text>
+      <text x="724" y="246" fill="#64748B" font-size="12.5">reddit.com/r/LocalLLaMA/comments/...</text>
+    </g>
 
-    <!-- Row 5 -->
-    <text x="28" y="278" fill="#64748B">5</text>
-    <rect x="60" y="263" width="76" height="20" rx="4" fill="#082F49" />
-    <text x="68" y="278" fill="#7DD3FC" font-size="12.5">news_rss</text>
-    <text x="152" y="278" fill="#F8FAFC">Open-weight local inference hits new speed milestones</text>
-    <text x="720" y="278" fill="#64748B" font-size="13">news.google.com/articles/...</text>
+    <!-- Row 5: News RSS -->
+    <g class="t-r5">
+      <text x="28" y="278" fill="#64748B">5</text>
+      <rect x="58" y="263" width="96" height="20" rx="4" fill="#082F49" />
+      <text x="106" y="277.5" text-anchor="middle" fill="#7DD3FC" font-size="12">news_rss</text>
+      <text x="168" y="278" fill="#F8FAFC">Open-weight local inference hits new speed milestones</text>
+      <text x="724" y="278" fill="#64748B" font-size="12.5">news.google.com/articles/...</text>
+    </g>
 
     <!-- Honest status footer box -->
-    <rect x="28" y="302" width="984" height="34" rx="6" fill="#0F172A" stroke="#1E293B" />
-    <text x="42" y="324" font-size="13">
-      <tspan fill="#94A3B8">sources: </tspan>
-      <tspan fill="#34D399">github ok (5)</tspan>
-      <tspan fill="#475569"> · </tspan>
-      <tspan fill="#34D399">hackernews ok (5)</tspan>
-      <tspan fill="#475569"> · </tspan>
-      <tspan fill="#FBBF24">reddit partial (4)</tspan>
-      <tspan fill="#475569"> · </tspan>
-      <tspan fill="#34D399">arxiv ok (3)</tspan>
-      <tspan fill="#475569"> · </tspan>
-      <tspan fill="#34D399">news_rss ok (5)</tspan>
-    </text>
+    <g class="t-footer">
+      <rect x="28" y="302" width="984" height="34" rx="6" fill="#0F172A" stroke="#1E293B" />
+      <text x="44" y="324" font-size="13">
+        <tspan fill="#94A3B8">sources: </tspan>
+        <tspan fill="#34D399">github ok (5)</tspan>
+        <tspan fill="#475569"> · </tspan>
+        <tspan fill="#34D399">hackernews ok (5)</tspan>
+        <tspan fill="#475569"> · </tspan>
+        <tspan fill="#34D399">arxiv ok (3)</tspan>
+        <tspan fill="#475569"> · </tspan>
+        <tspan fill="#FBBF24">reddit partial (4)</tspan>
+        <tspan fill="#475569"> · </tspan>
+        <tspan fill="#34D399">news_rss ok (5)</tspan>
+      </text>
+      <line x1="28" y1="364" x2="1012" y2="364" stroke="#1E293B" stroke-dasharray="4 4" />
+    </g>
 
-    <!-- Divider -->
-    <line x1="28" y1="364" x2="1012" y2="364" stroke="#1E293B" stroke-dasharray="4 4" />
+    <!-- Command 2: Honest skipped-unconfigured demo (x, xiaohongshu) -->
+    <g clip-path="url(#cmd2-mask)">
+      <text x="28" y="398">
+        <tspan fill="#34D399" font-weight="700">$</tspan>
+        <tspan fill="#F8FAFC"> panseek </tspan>
+        <tspan fill="#FDE68A">"local llm"</tspan>
+        <tspan fill="#7DD3FC"> --sources</tspan>
+        <tspan fill="#E2E8F0"> x,xiaohongshu</tspan>
+      </text>
+      <text x="456" y="398" fill="#64748B" font-size="13"># never fakes "0 results" when unconfigured</text>
+    </g>
 
-    <!-- Command 2: Honest skipped-unconfigured demonstration -->
-    <text x="28" y="398">
-      <tspan fill="#34D399" font-weight="700">$</tspan>
-      <tspan fill="#F8FAFC"> panseek </tspan>
-      <tspan fill="#FDE68A">"local llm"</tspan>
-      <tspan fill="#7DD3FC"> --sources</tspan>
-      <tspan fill="#E2E8F0"> bluesky,x</tspan>
-      <tspan fill="#64748B">   # never fakes "0 results" when credentials are missing</tspan>
-    </text>
-    <text x="28" y="428" font-size="13">
-      <tspan fill="#FBBF24">bluesky</tspan>
-      <tspan fill="#94A3B8">  skipped-unconfigured  </tspan>
-      <tspan fill="#64748B">needs env: BSKY_HANDLE + BSKY_APP_PASSWORD</tspan>
-    </text>
-    <text x="28" y="452" font-size="13">
-      <tspan fill="#FBBF24">x      </tspan>
-      <tspan fill="#94A3B8">  skipped-unconfigured  </tspan>
-      <tspan fill="#64748B">needs env: X_BEARER_TOKEN or XAI_API_KEY or AUTH_TOKEN + CT0 ...</tspan>
-    </text>
-    <text x="28" y="478" font-size="12.5" fill="#475569">exit code 3 · run `panseek setup` to configure optional sources</text>
+    <!-- Aligned columns for honest skipped-unconfigured output -->
+    <g class="t-honest" font-size="13">
+      <text x="28" y="428" fill="#FBBF24" font-weight="600">x</text>
+      <text x="136" y="428" fill="#94A3B8">skipped-unconfigured</text>
+      <text x="322" y="428" fill="#64748B">needs env: X_BEARER_TOKEN or XAI_API_KEY or AUTH_TOKEN + CT0 ...</text>
+
+      <text x="28" y="452" fill="#FBBF24" font-weight="600">xiaohongshu</text>
+      <text x="136" y="452" fill="#94A3B8">skipped-unconfigured</text>
+      <text x="322" y="452" fill="#64748B">needs service: xiaohongshu-mcp (http://localhost:18060)</text>
+
+      <text x="28" y="478" font-size="12.5" fill="#475569">exit code 3 · run `panseek setup` to configure optional sources</text>
+      <rect class="cursor" x="506" y="466" width="8" height="15" rx="1" fill="#34D399" />
+    </g>
   </g>
 </svg>
