@@ -3,60 +3,48 @@ import { newsRssAdapter } from "../../src/adapters/news_rss/index.js";
 import type { SearchContext } from "../../src/core/types.js";
 
 const GOOGLE_RSS = `<?xml version="1.0" encoding="UTF-8"?>
-<rss version="2.0">
-  <channel>
-    <title>Google News</title>
-    <item>
-      <title>Major AI Release - Example News</title>
-      <link>https://example.com/ai-release</link>
-      <guid>google-guid-1</guid>
-      <pubDate>Thu, 10 Dec 2026 12:00:00 GMT</pubDate>
-      <description>&lt;a href="https://example.com/ai-release"&gt;Read more&lt;/a&gt; about the &lt;b&gt;release&lt;/b&gt; ${"y".repeat(520)}</description>
-      <source url="https://example.com">Example News</source>
-    </item>
-    <item>
-      <title>Old Story</title>
-      <link>https://example.com/old</link>
-      <guid>google-guid-old</guid>
-      <pubDate>Wed, 15 Jan 2025 12:00:00 GMT</pubDate>
-      <description>Out of window.</description>
-    </item>
-    <item>
-      <title>Bad Date Story</title>
-      <link>https://example.com/bad-date</link>
-      <guid>google-guid-bad</guid>
-      <pubDate>not-a-date</pubDate>
-      <description>Should be dropped.</description>
-    </item>
-    <item>
-      <title>Missing Date Story</title>
-      <link>https://example.com/no-date</link>
-      <guid>google-guid-missing</guid>
-      <description>Should also be dropped.</description>
-    </item>
-  </channel>
-</rss>`;
+<rss version="2.0"><channel><title>Google News</title>
+  <item>
+    <title>How Trump’s Crypto Company Funneled $366M to Him and His Sons - ProPublica</title>
+    <link>https://news.google.com/rss/articles/CBMijAFBVV95cUxNMzd2MGJU?oc=5</link>
+    <guid isPermaLink="false">CBMijAFBVV95cUxNMzd2MGJU</guid>
+    <pubDate>Mon, 21 Dec 2026 21:55:00 GMT</pubDate>
+    <description><![CDATA[<a href="https://news.google.com/rss/articles/CBMijAFBVV95cUxNMzd2MGJU">How Trump’s Crypto Company Funneled $366M to Him and His Sons</a>&nbsp;&nbsp;<font color="#6f6f6f">ProPublica</font>]]></description>
+    <source url="https://www.propublica.org">ProPublica</source>
+  </item>
+  <item><title>Old Story - ProPublica</title><link>https://news.google.com/rss/articles/old</link><guid>old</guid><pubDate>Wed, 15 Jan 2025 12:00:00 GMT</pubDate><description>Old</description><source url="https://www.propublica.org">ProPublica</source></item>
+  <item><title>Bad Date - ProPublica</title><link>https://news.google.com/rss/articles/bad</link><guid>bad</guid><pubDate>not-a-date</pubDate><description>Bad</description><source url="https://www.propublica.org">ProPublica</source></item>
+  <item><title>Missing Date - ProPublica</title><link>https://news.google.com/rss/articles/nodate</link><guid>nodate</guid><description>Missing date</description><source url="https://www.propublica.org">ProPublica</source></item>
+</channel></rss>`;
 
 const BING_RSS = `<?xml version="1.0" encoding="UTF-8"?>
-<rss version="2.0">
-  <channel>
-    <title>Bing News</title>
-    <item>
-      <title>Bing Backup Story</title>
-      <link>https://bing.example/story</link>
-      <pubDate>Fri, 11 Dec 2026 08:30:00 GMT</pubDate>
-      <description>&lt;p&gt;Summary from &lt;em&gt;Bing&lt;/em&gt;.&lt;/p&gt;</description>
-      <source>Bing Source</source>
-    </item>
-  </channel>
-</rss>`;
+<rss version="2.0" xmlns:News="https://www.bing.com/news"><channel><title>Bing News</title>
+  <item>
+    <title>国会两院通过加强限制向中国出售先进芯片的法案</title>
+    <link>http://www.bing.com/news/apiclick.aspx?ref=FexRss&amp;url=https%3a%2f%2fwww.voachinese.com%2fa%2fcongress-chips-20261221%2f8238575.html&amp;c=14&amp;mkt=ja-jp</link>
+    <description>美国众议院星期一傍晚通过了《出口管制现代化法案》。</description>
+    <pubDate>Mon, 21 Dec 2026 14:51:00 GMT</pubDate>
+    <News:Source>美国之音中文网</News:Source>
+  </item>
+</channel></rss>`;
 
 const EMPTY_RSS = `<?xml version="1.0" encoding="UTF-8"?>
-<rss version="2.0">
-  <channel>
-    <title>Empty Feed</title>
-  </channel>
-</rss>`;
+<rss version="2.0"><channel><title>Empty</title></channel></rss>`;
+
+const route = (handlers: {
+  google?: () => Promise<Response> | Response;
+  bing?: () => Promise<Response> | Response;
+}) =>
+  (async (input: string | URL) => {
+    const u = String(input);
+    if (u.includes("news.google.com/rss/search")) {
+      return handlers.google ? handlers.google() : new Response(EMPTY_RSS, { status: 200 });
+    }
+    if (u.includes("www.bing.com/news/search")) {
+      return handlers.bing ? handlers.bing() : new Response(EMPTY_RSS, { status: 200 });
+    }
+    throw new Error(`unexpected URL ${u}`);
+  }) as typeof fetch;
 
 const ctx = (fetchImpl: typeof fetch, overrides?: Partial<SearchContext>): SearchContext => ({
   query: "ai release & news",
@@ -83,122 +71,304 @@ describe("newsRssAdapter", () => {
     expect(newsRssAdapter.requirements).toEqual({});
   });
 
-  it("queries Google News RSS primary, strips HTML, converts pubDate to ISO UTC, and filters window", async () => {
+  it("fetches Google and Bing concurrently, cleans Google title/snippet, unwraps Bing redirect, and reads News:Source", async () => {
     const urls: string[] = [];
+    const baseRouter = route({
+      google: () => new Response(GOOGLE_RSS, { status: 200 }),
+      bing: () => new Response(BING_RSS, { status: 200 }),
+    });
     const res = await newsRssAdapter.search(
-      ctx((async (input: string | URL) => {
+      ctx((async (input: string | URL, init?: RequestInit) => {
         urls.push(String(input));
-        return new Response(GOOGLE_RSS, { status: 200 });
+        return baseRouter(input, init);
       }) as typeof fetch),
     );
 
-    expect(urls).toHaveLength(1);
-    const parsedUrl = new URL(urls[0] ?? "");
-    expect(parsedUrl.origin + parsedUrl.pathname).toBe("https://news.google.com/rss/search");
-    expect(parsedUrl.searchParams.get("q")).toBe("ai release & news");
-    expect(parsedUrl.searchParams.get("hl")).toBe("en-US");
-    expect(parsedUrl.searchParams.get("gl")).toBe("US");
-    expect(parsedUrl.searchParams.get("ceid")).toBe("US:en");
+    expect(urls).toHaveLength(2);
+    const googleUrl = new URL(urls.find((u) => u.includes("news.google.com")) ?? "");
+    expect(googleUrl.origin + googleUrl.pathname).toBe("https://news.google.com/rss/search");
+    expect(googleUrl.searchParams.get("q")).toBe("ai release & news");
+    expect(googleUrl.searchParams.get("hl")).toBe("en-US");
+    expect(googleUrl.searchParams.get("gl")).toBe("US");
+    expect(googleUrl.searchParams.get("ceid")).toBe("US:en");
 
-    expect(res.status).toMatchObject({ source: "news_rss", state: "ok", attempted: true, itemCount: 1 });
-    expect(res.items).toHaveLength(1);
-    const item = res.items[0];
-    expect(item).toMatchObject({
+    const bingUrl = new URL(urls.find((u) => u.includes("www.bing.com/news/search")) ?? "");
+    expect(bingUrl.searchParams.get("q")).toBe("ai release & news");
+    expect(bingUrl.searchParams.get("format")).toBe("rss");
+
+    expect(res.status).toMatchObject({ source: "news_rss", state: "ok", attempted: true, itemCount: 2 });
+    expect(res.items).toHaveLength(2);
+
+    expect(res.items[0]).toEqual({
       source: "news_rss",
-      id: "google-guid-1",
-      url: "https://example.com/ai-release",
-      title: "Major AI Release - Example News",
-      author: { displayName: "Example News" },
-      publishedAt: "2026-12-10T12:00:00.000Z",
-      metadata: { publisher: "Example News", feed: "google" },
+      id: "CBMijAFBVV95cUxNMzd2MGJU",
+      url: "https://news.google.com/rss/articles/CBMijAFBVV95cUxNMzd2MGJU?oc=5",
+      title: "How Trump’s Crypto Company Funneled $366M to Him and His Sons",
+      snippet: "",
+      author: { displayName: "ProPublica" },
+      publishedAt: "2026-12-21T21:55:00.000Z",
+      metadata: {
+        feed: "google",
+        publisher: "ProPublica",
+        publisherDomain: "propublica.org",
+        aggregatorRedirect: true,
+      },
     });
-    expect(item?.snippet).not.toContain("<a ");
-    expect(item?.snippet).not.toContain("<b>");
-    expect(item?.snippet.startsWith("Read more about the release")).toBe(true);
-    expect(item?.snippet.length).toBeLessThanOrEqual(500);
-  });
 
-  it("fails over to Bing News RSS when Google returns 429 and returns ok with feed bing", async () => {
-    const urls: string[] = [];
-    const res = await newsRssAdapter.search(
-      ctx((async (input: string | URL) => {
-        const u = String(input);
-        urls.push(u);
-        if (u.includes("news.google.com")) {
-          return new Response("Too Many Requests", { status: 429, headers: { "Retry-After": "0" } });
-        }
-        return new Response(BING_RSS, { status: 200 });
-      }) as typeof fetch),
-    );
-
-    expect(urls.some((u) => u.includes("news.google.com"))).toBe(true);
-    expect(urls.some((u) => u.includes("www.bing.com/news/search"))).toBe(true);
-    expect(res.status.state).toBe("ok");
-    expect(res.items).toHaveLength(1);
-    expect(res.items[0]).toMatchObject({
+    expect(res.items[1]).toEqual({
       source: "news_rss",
-      id: "https://bing.example/story",
-      url: "https://bing.example/story",
-      title: "Bing Backup Story",
-      snippet: "Summary from Bing.",
-      author: { displayName: "Bing Source" },
-      publishedAt: "2026-12-11T08:30:00.000Z",
-      metadata: { publisher: "Bing Source", feed: "bing" },
+      id: "https://www.voachinese.com/a/congress-chips-20261221/8238575.html",
+      url: "https://www.voachinese.com/a/congress-chips-20261221/8238575.html",
+      title: "国会两院通过加强限制向中国出售先进芯片的法案",
+      snippet: "美国众议院星期一傍晚通过了《出口管制现代化法案》。",
+      author: { displayName: "美国之音中文网" },
+      publishedAt: "2026-12-21T14:51:00.000Z",
+      metadata: {
+        feed: "bing",
+        publisher: "美国之音中文网",
+        publisherDomain: "voachinese.com",
+      },
     });
   });
 
-  it("returns partial (not no-results) when Google fails and Bing returns valid empty RSS", async () => {
+  it("merges a duplicate Google/Bing story preferring the direct URL and Bing summary (without downgrading Google's publisher)", async () => {
+    const GOOGLE_MERGE_RSS = `<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0"><channel><title>Google News</title>
+  <item>
+    <title>How Trump’s Crypto Company Funneled $366M to Him and His Sons - ProPublica</title>
+    <link>https://news.google.com/rss/articles/CBMijAFBVV95cUxNMzd2MGJU?oc=5</link>
+    <guid isPermaLink="false">CBMijAFBVV95cUxNMzd2MGJU</guid>
+    <pubDate>Mon, 21 Dec 2026 21:55:00 GMT</pubDate>
+    <description><![CDATA[<a href="https://news.google.com/rss/articles/CBMijAFBVV95cUxNMzd2MGJU">How Trump’s Crypto Company Funneled $366M to Him and His Sons</a>&nbsp;&nbsp;<font color="#6f6f6f">ProPublica</font>]]></description>
+    <source url="https://www.propublica.org">ProPublica</source>
+  </item>
+  <item>
+    <title>Google Only Story - Example News</title>
+    <link>https://news.google.com/rss/articles/CBMiZ29vZ2xl</link>
+    <guid>CBMiZ29vZ2xl</guid>
+    <pubDate>Mon, 21 Dec 2026 10:00:00 GMT</pubDate>
+    <description><![CDATA[<a href="https://news.google.com/rss/articles/CBMiZ29vZ2xl">Google Only Story</a>&nbsp;&nbsp;<font color="#6f6f6f">Example News</font>]]></description>
+    <source url="https://www.example.com">Example News</source>
+  </item>
+</channel></rss>`;
+
+    const BING_MERGE_RSS = `<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:News="https://www.bing.com/news"><channel><title>Bing News</title>
+  <item>
+    <title>How Trump’s Crypto Company Funneled $366M to Him and His Sons</title>
+    <link>http://www.bing.com/news/apiclick.aspx?ref=FexRss&amp;url=https%3a%2f%2fwww.propublica.org%2farticle%2ftrump-crypto&amp;c=14</link>
+    <description>Bing summary of the crypto story.</description>
+    <pubDate>Mon, 21 Dec 2026 21:55:00 GMT</pubDate>
+  </item>
+  <item>
+    <title>Bing Only Story</title>
+    <link>https://example.org/news/bing-only</link>
+    <description>Bing only summary.</description>
+    <pubDate>Mon, 21 Dec 2026 11:00:00 GMT</pubDate>
+  </item>
+</channel></rss>`;
+
     const res = await newsRssAdapter.search(
-      ctx((async (input: string | URL) => {
-        if (String(input).includes("news.google.com")) {
-          throw new TypeError("network down");
-        }
-        return new Response(EMPTY_RSS, { status: 200 });
-      }) as typeof fetch),
+      ctx(
+        route({
+          google: () => new Response(GOOGLE_MERGE_RSS, { status: 200 }),
+          bing: () => new Response(BING_MERGE_RSS, { status: 200 }),
+        }),
+      ),
     );
 
-    expect(res.items).toEqual([]);
-    expect(res.status.state).toBe("partial");
-    expect(res.status.detail?.toLowerCase()).toContain("google");
+    expect(res.status).toMatchObject({ source: "news_rss", state: "ok", attempted: true, itemCount: 3 });
+    expect(res.items.map((item) => item.title)).toEqual([
+      "How Trump’s Crypto Company Funneled $366M to Him and His Sons",
+      "Google Only Story",
+      "Bing Only Story",
+    ]);
+    expect(res.items[0]).toEqual({
+      source: "news_rss",
+      id: "https://www.propublica.org/article/trump-crypto",
+      url: "https://www.propublica.org/article/trump-crypto",
+      title: "How Trump’s Crypto Company Funneled $366M to Him and His Sons",
+      snippet: "Bing summary of the crypto story.",
+      author: { displayName: "ProPublica" },
+      publishedAt: "2026-12-21T21:55:00.000Z",
+      metadata: {
+        feed: "google+bing",
+        publisher: "ProPublica",
+        publisherDomain: "propublica.org",
+      },
+    });
+    expect(res.items[0]?.metadata).not.toHaveProperty("aggregatorRedirect");
   });
 
-  it("returns no-results when Google and Bing both succeed with 0 in-window items", async () => {
+  it("returns partial when one feed fails and the other returns items", async () => {
+    const res1 = await newsRssAdapter.search(
+      ctx(
+        route({
+          google: () => new Response("Too Many Requests", { status: 429, headers: { "Retry-After": "0" } }),
+          bing: () => new Response(BING_RSS, { status: 200 }),
+        }),
+      ),
+    );
+    expect(res1.status.state).toBe("partial");
+    expect(res1.status.detail?.toLowerCase()).toContain("google");
+    expect(res1.status.detail?.toLowerCase()).not.toContain("google: google:");
+    expect(res1.items).toHaveLength(1);
+
+    const res2 = await newsRssAdapter.search(
+      ctx(
+        route({
+          google: () => new Response(GOOGLE_RSS, { status: 200 }),
+          bing: async () => {
+            throw new TypeError("fetch failed");
+          },
+        }),
+      ),
+    );
+    expect(res2.status.state).toBe("partial");
+    expect(res2.status.detail?.toLowerCase()).toContain("bing");
+    expect(res2.items).toHaveLength(1);
+  });
+
+  it("returns partial when one feed fails and the other succeeds empty", async () => {
+    const res1 = await newsRssAdapter.search(
+      ctx(
+        route({
+          google: async () => {
+            throw new TypeError("network down");
+          },
+          bing: () => new Response(EMPTY_RSS, { status: 200 }),
+        }),
+      ),
+    );
+    expect(res1.items).toEqual([]);
+    expect(res1.status.state).toBe("partial");
+    expect(res1.status.detail?.toLowerCase()).toContain("google");
+
+    const res2 = await newsRssAdapter.search(
+      ctx(
+        route({
+          google: () => new Response(EMPTY_RSS, { status: 200 }),
+          bing: () => new Response("Too Many Requests", { status: 429, headers: { "Retry-After": "0" } }),
+        }),
+      ),
+    );
+    expect(res2.items).toEqual([]);
+    expect(res2.status.state).toBe("partial");
+    expect(res2.status.detail?.toLowerCase()).toContain("bing");
+  });
+
+  it("returns no-results when both feeds succeed with zero in-window items", async () => {
     const res = await newsRssAdapter.search(
-      ctx((async () => new Response(EMPTY_RSS, { status: 200 })) as typeof fetch),
+      ctx(
+        route({
+          google: () => new Response(EMPTY_RSS, { status: 200 }),
+          bing: () => new Response(EMPTY_RSS, { status: 200 }),
+        }),
+      ),
     );
     expect(res.items).toEqual([]);
     expect(res.status.state).toBe("no-results");
   });
 
-  it("returns schema-drift when both feeds return non-RSS HTML", async () => {
-    const res = await newsRssAdapter.search(
-      ctx((async () => new Response("<html><body>Not RSS</body></html>", { status: 200 })) as typeof fetch),
-    );
-    expect(res.items).toEqual([]);
-    expect(res.status.state).toBe("schema-drift");
-  });
-
-  it("returns unreachable when both feeds fail with network errors", async () => {
-    const res = await newsRssAdapter.search(
-      ctx((async () => {
-        throw new TypeError("fetch failed");
-      }) as typeof fetch),
-    );
-    expect(res.items).toEqual([]);
-    expect(res.status.state).toBe("unreachable");
-  });
-
-  it("returns rate-limited when both feeds return HTTP 429", async () => {
-    const res = await newsRssAdapter.search(
+  it("preserves both-failure states", async () => {
+    const drift = await newsRssAdapter.search(
       ctx(
-        (async () =>
-          new Response("Too Many Requests", {
-            status: 429,
-            headers: { "Retry-After": "0" },
-          })) as typeof fetch,
+        route({
+          google: () => new Response("<html><body>Not RSS</body></html>", { status: 200 }),
+          bing: () => new Response("<html><body>Not RSS</body></html>", { status: 200 }),
+        }),
       ),
     );
-    expect(res.items).toEqual([]);
-    expect(res.status.state).toBe("rate-limited");
+    expect(drift.items).toEqual([]);
+    expect(drift.status.state).toBe("schema-drift");
+
+    const unreach = await newsRssAdapter.search(
+      ctx(
+        route({
+          google: async () => {
+            throw new TypeError("fetch failed");
+          },
+          bing: async () => {
+            throw new TypeError("fetch failed");
+          },
+        }),
+      ),
+    );
+    expect(unreach.items).toEqual([]);
+    expect(unreach.status.state).toBe("unreachable");
+
+    const limited = await newsRssAdapter.search(
+      ctx(
+        route({
+          google: () => new Response("Too Many Requests", { status: 429, headers: { "Retry-After": "0" } }),
+          bing: () => new Response("Too Many Requests", { status: 429, headers: { "Retry-After": "0" } }),
+        }),
+      ),
+    );
+    expect(limited.items).toEqual([]);
+    expect(limited.status.state).toBe("rate-limited");
+  });
+
+  it("falls back to the unwrapped link's domain as publisher when Bing has no source element", async () => {
+    const BING_NO_SOURCE = `<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0"><channel><title>Bing News</title>
+  <item>
+    <title>Story Without Source</title>
+    <link>http://www.bing.com/news/apiclick.aspx?ref=FexRss&amp;url=https%3a%2f%2fwww.voachinese.com%2fa%2fstory.html</link>
+    <description>Some summary.</description>
+    <pubDate>Mon, 21 Dec 2026 14:51:00 GMT</pubDate>
+  </item>
+</channel></rss>`;
+
+    const res = await newsRssAdapter.search(
+      ctx(
+        route({
+          google: () => new Response(EMPTY_RSS, { status: 200 }),
+          bing: () => new Response(BING_NO_SOURCE, { status: 200 }),
+        }),
+      ),
+    );
+    expect(res.status.state).toBe("ok");
+    expect(res.items).toHaveLength(1);
+    expect(res.items[0]).toMatchObject({
+      author: { displayName: "voachinese.com" },
+      metadata: {
+        feed: "bing",
+        publisher: "voachinese.com",
+        publisherDomain: "voachinese.com",
+      },
+    });
+  });
+
+  it("enforces ctx.limit across merged feeds and returns timeout when ctx.signal is aborted", async () => {
+    const capped = await newsRssAdapter.search(
+      ctx(
+        route({
+          google: () => new Response(GOOGLE_RSS, { status: 200 }),
+          bing: () => new Response(BING_RSS, { status: 200 }),
+        }),
+        { limit: 1 },
+      ),
+    );
+    expect(capped.status).toMatchObject({ state: "ok", itemCount: 1 });
+    expect(capped.items).toHaveLength(1);
+
+    const controller = new AbortController();
+    controller.abort(new Error("timed out"));
+    const timedOut = await newsRssAdapter.search(
+      ctx(
+        route({
+          google: async () => {
+            throw new DOMException("Aborted", "AbortError");
+          },
+          bing: async () => {
+            throw new DOMException("Aborted", "AbortError");
+          },
+        }),
+        { signal: controller.signal },
+      ),
+    );
+    expect(timedOut.status.state).toBe("timeout");
+    expect(timedOut.items).toEqual([]);
   });
 });
