@@ -131,9 +131,9 @@ const report = await search(
 | `hackernews` | `hn` | Algolia (`search` + `search_by_date`) + Firebase 인기 댓글 | 없음 |
 | `reddit` | — | 무키 웹 탐색 (`site:reddit.com`) + Arctic Shift 아카이브 보강 | 없음 |
 | `github` | `gh` | GitHub Search API (저장소, 이슈, PR) | 선택 `GITHUB_TOKEN` (또는 `gh auth token`) |
-| `arxiv` | — | arXiv Atom API (`export.arxiv.org`) | 없음 |
+| `arxiv` | — | arXiv Atom API (`export.arxiv.org`, 구문 검색 + 관련도 정렬, 단어별 AND 폴백, 기본 365일 조회) | 없음 |
 | `polymarket` | `pm` | Gamma API 예측 시장 및 배당률 | 없음 |
-| `news_rss` | `news`, `rss` | Google News RSS (기본) + Bing News RSS (페일오버) | 없음 |
+| `news_rss` | `news`, `rss` | Google News RSS + Bing News RSS (병렬 조회·병합, Bing 리디렉션 해제, 한쪽 실패 시 `partial`) | 없음 |
 | `devto` | `dev` | Forem 공개 API 아티클 및 댓글 | 없음 |
 | `youtube` | `yt` | `yt-dlp` 영상 검색 + VTT 자막 추출 | `yt-dlp` 바이너리 |
 | `podcasts` | `pod` | `yt-dlp` 장편 팟캐스트 검색 + 타임스탬프 VTT 하이라이트 | `yt-dlp` 바이너리 |
@@ -206,7 +206,7 @@ panseek auth <source>
 panseek adapter new <name>
 ```
 
-- **시간 범위**: 기본값은 최근 30일(UTC 양 끝 포함). `--days`와 `--from/--to`는 함께 쓸 수 없으며 `--from`과 `--to`는 쌍으로 지정해야 합니다.
+- **시간 범위**: 기본값은 최근 30일(UTC 양 끝 포함). 날짜 플래그를 지정하지 않으면 `arxiv`는 기본 365일 조회를 사용하며, 명시적인 `--days`나 `--from/--to`가 항상 우선합니다. `--days`와 `--from/--to`는 함께 쓸 수 없으며 `--from`과 `--to`는 쌍으로 지정해야 합니다.
 - **출력 형식**: `table`(기본), `md`, `json`(전체 `SearchReport`), `ndjson`(줄당 1개 항목 + 마지막 `_meta` 요약).
 - **종료 코드**: `0`(최소 1개 소스가 `ok`/`no-results`/`partial` 또는 서브커맨드 성공), `2`(사용법·설정·플러그인 오류), `3`(모든 요청 소스 실패 또는 사용 불가).
 

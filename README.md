@@ -131,9 +131,9 @@ Aliases work everywhere (`hn`, `gh`, `yt`, `pod`, `pm`, `news`, `dev`, `bsky`, `
 | `hackernews` | `hn` | Algolia (`search` + `search_by_date`) + Firebase top comments | None |
 | `reddit` | — | Keyless web discovery (`site:reddit.com`) + Arctic Shift archive enrichment | None |
 | `github` | `gh` | GitHub Search API (repos, issues, PRs) | Optional `GITHUB_TOKEN` (or `gh auth token`) |
-| `arxiv` | — | arXiv Atom API (`export.arxiv.org`) | None |
+| `arxiv` | — | arXiv Atom API (`export.arxiv.org`, quoted phrase + relevance sort, per-term AND fallback, 365-day default lookback) | None |
 | `polymarket` | `pm` | Gamma API prediction markets & live odds | None |
-| `news_rss` | `news`, `rss` | Google News RSS (primary) + Bing News RSS failover | None |
+| `news_rss` | `news`, `rss` | Google News RSS + Bing News RSS (concurrent merge, Bing redirect unwrap, honest `partial`) | None |
 | `devto` | `dev` | Forem public API articles & top comments | None |
 | `youtube` | `yt` | `yt-dlp` video search + VTT captions | `yt-dlp` binary |
 | `podcasts` | `pod` | `yt-dlp` long-form podcast search + timestamped VTT highlights | `yt-dlp` binary |
@@ -206,7 +206,7 @@ panseek auth <source>
 panseek adapter new <name>
 ```
 
-- **Time window**: Default is last 30 days UTC (`since = today - 30d`, `until = today`, inclusive). `--days` and `--from/--to` are mutually exclusive; `--from` and `--to` must be given together.
+- **Time window**: Default is last 30 days UTC (`since = today - 30d`, `until = today`, inclusive). When no date flags are given, `arxiv` defaults to a 365-day lookback; explicit `--days` or `--from/--to` always wins. `--days` and `--from/--to` are mutually exclusive; `--from` and `--to` must be given together.
 - **Output formats**:
   - `table` (default): aligned columns on stdout + `sources: ...` status summary on stderr.
   - `md`: Markdown report with dates, snippets, and cross-source `also in ...` notes + stderr status summary.

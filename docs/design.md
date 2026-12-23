@@ -44,7 +44,7 @@ panseek is an open-source TypeScript library and CLI that searches many platform
 - **Package:** `panseek` on npm; binary `panseek`.
 - **Package manager:** pnpm on the Node >= 20 runtime (not Bun). Chosen for contributor/CI compatibility with the Node target, strict dependency isolation and workspace support. Bun is not a supported runtime; it may install/run locally, but docs and CI use pnpm + Node.
 - No LLM, no telemetry, no network calls other than the selected sources.
-- **Time window:** default is the last 30 days in UTC (`since = today - 30d`, `until = today`); `--days N` and `--from/--to` override it. Every adapter enforces the window client-side via a shared `isInWindow()` helper: sources without a server-side date filter over-fetch and filter. Structured time-series sources (e.g. HN, GitHub, ArXiv, Reddit) drop items with no recoverable date; web search sources (where engines frequently omit per-row dates) may keep undated items with `metadata.dateUnknown = true` when the window includes today (`since <= today && today <= until`), and drop them when it does not (historical or future windows).
+- **Time window:** default is the last 30 days in UTC (`since = today - 30d`, `until = today`); `--days N` and `--from/--to` override it. When the caller passes no date flags (`--days`/`--from`/`--to`), an adapter may declare `defaultLookbackDays` to widen its own effective lookback (e.g., `arxiv`: 365 days); explicit date flags always win, and `SearchReport.window` continues to report the requested window. Every adapter enforces its effective window client-side via a shared `isInWindow()` helper: sources without a server-side date filter over-fetch and filter. Structured time-series sources (e.g. HN, GitHub, ArXiv, Reddit) drop items with no recoverable date; web search sources (where engines frequently omit per-row dates) may keep undated items with `metadata.dateUnknown = true` when the window includes today (`since <= today && today <= until`), and drop them when it does not (historical or future windows).
 - **Runtime boundary:** the core (`src/core/*`, `src/adapters/*`) is runtime-agnostic TypeScript with no direct `node:*` imports (HTML parsing uses `cheerio/slim` rather than the full `cheerio` entry, avoiding `undici` / Node internals), keeping core logic easy to test in isolation and compatible with Edge runtimes (Cloudflare Workers / Vercel Edge). Node-only capabilities (`.env`/`config.json` loading, binary probing, child-process execution, browser-cookie extraction) live in `src/platform/*` and `src/bin.ts` and are injected through `SearchContext` / `RunDeps`. The library publishes dual entrypoints: `panseek` (Node default with automatic config/binary loading) and `panseek/core` (zero `node:*`, pure/Edge entrypoint). Adapters that need a binary or local OS access declare `runtime: "node"`. (Direct in-browser execution is a non-goal due to CORS and credential constraints.)
 - **OS support:** Node >= 20 on macOS, Linux and Windows for all Tier 0/1 adapters. Browser-cookie extraction for X is macOS/Linux in v1; Windows uses `X_BEARER_TOKEN`, `XAI_API_KEY`, or explicit `AUTH_TOKEN`+`CT0`.
 - **Setup is opt-in, never forced:** `npx panseek "topic"` works with zero config (Tier 0). For Tier 1/2 sources, v1 ships an explicit `panseek setup` wizard and `panseek auth <source>` (same flow for one source): prompts per source with masked input, skips allowed, validates each credential with one cheap probe request, writes `~/.config/panseek/.env` (mode 0600) without ever echoing secret values, and prints the ready count plus the next command. The wizard runs only when explicitly invoked and only on a TTY (non-interactive hosts get a printed hint listing the env vars / `.env` lines instead). `panseek sources` / `doctor` stay non-interactive and only print missing variable names. Browser-cookie consent is explicit config: `PANSEEK_BROWSER_CONSENT=true` plus `PANSEEK_FROM_BROWSER=<browser[,browser]>` (the wizard may set both after asking).
@@ -175,6 +175,7 @@ export interface Adapter {
   tier: 0 | 1 | 2;            // 0 = keyless, 1 = free account, 2 = paid key / cookie / local service
   aliases?: string[];         // e.g. ["hn"] for hackernews, ["xhs"] for xiaohongshu
   defaultTimeoutMs?: number;  // overrides global default (30s); e.g. 120_000 for yt-dlp adapters
+  defaultLookbackDays?: number; // per-adapter default lookback when no date flags are given (e.g. 365 for arxiv)
   runtime?: "any" | "node";   // "node" = needs exec/fs; excluded from Edge builds
   requirements: {
     anyOf?: RequirementOption[]; // ready if any path is fully satisfied; empty/omitted = zero deps
@@ -193,7 +194,7 @@ export interface Adapter {
 
 ### Search lifecycle
 
-1. Resolve env config (env > `~/.config/panseek/.env`) and structured app settings (`~/.config/panseek/config.json`: `defaultSources`, `timeouts`, `webBackend`, `plugins`), overridden by CLI flags, plus the UTC time window (default: last 30 days).
+1. Resolve env config (env > `~/.config/panseek/.env`) and structured app settings (`~/.config/panseek/config.json`: `defaultSources`, `timeouts`, `webBackend`, `plugins`), overridden by CLI flags, plus the UTC time window (default: last 30 days; when implicit, adapters declaring `defaultLookbackDays` receive their wider lookback window while `SearchReport.window` keeps reporting the requested window).
 2. Build the adapter list from `--sources` (or `config.json` `defaultSources`, or all ready adapters by default); both `--sources` and `defaultSources` resolve adapter aliases. Unknown source names throw `UnknownSourceError` in the library API (which the CLI maps to exit code `2`).
 3. Fan out with a concurrency cap (default 6) and per-adapter timeout (`--timeout` > `config.json` `timeouts` > `adapter.defaultTimeoutMs` > 30s) via `AbortSignal` + `Promise.race` safeguard, plus overall run budget (120s default).
 4. Each adapter returns `{ items, status }`. Thrown errors are caught, redacted via `redact()`, and become `{ items: [], status: { state: "error", detail } }`; abort/timeout becomes `timeout`; one bad source never fails the run.
@@ -251,9 +252,9 @@ Tier 0 = no credential; Tier 1 = free account credential; Tier 2 = paid key / co
 | reddit | 0 | Keyless: reddit.com site-search fragment + shreddit listing partials + Arctic Shift archive for scores/comments | Optional `SCRAPECREATORS_API_KEY` for backfill when free results are thin |
 | hackernews | 0 | Algolia API (search + search_by_date) + Firebase item API for comments | none |
 | github | 0 | `api.github.com` search repos/issues/users; item comment/release reads | Optional `GITHUB_TOKEN` (or `gh auth token`) for higher limits |
-| arxiv | 0 | arXiv Atom API (`export.arxiv.org/api/query`) with relevance/recency filter | none |
+| arxiv | 0 | arXiv Atom API (`export.arxiv.org/api/query`): quoted phrase + relevance sort, per-term AND fallback, `submittedDate` range; 365-day default lookback unless date flags are given | none |
 | polymarket | 0 | Gamma API search + odds | none |
-| news_rss | 0 | Google News RSS (primary) + Bing News RSS failover | none |
+| news_rss | 0 | Google News RSS + Bing News RSS fetched concurrently and merged; Bing redirects unwrapped; Google redirects kept (`metadata.aggregatorRedirect`); dedupe by canonical URL or exact normalized title; honest `partial` when one feed fails | none |
 | devto | 0 | Forem public API articles/search + comments | none |
 | youtube | 0 | `yt-dlp` search + VTT captions; optional ScrapeCreators backfill below floor | `yt-dlp` binary; optional `SCRAPECREATORS_API_KEY` |
 | podcasts | 0 | `yt-dlp` YouTube long-duration search filters + VTT timestamped highlights | `yt-dlp` binary |
@@ -267,6 +268,7 @@ Notes:
 - Cookie access for X requires explicit consent (`PANSEEK_BROWSER_CONSENT=true` plus `PANSEEK_FROM_BROWSER`); never read by default.
 - Browser cookies are read only from the browser the user names; values stay in memory; nothing is written to disk or logs.
 - Reference implementations for every Tier 0 mechanism exist in last30days and may be ported under its MIT license.
+- `news_rss` strips Google's ` - Publisher` title suffix, exposes `metadata.publisher` / `publisherDomain` / `feed` (`google`, `bing`, or `google+bing`), does not apply editorial blocklists or fuzzy title merging, and reports `partial` when one feed fails while the other succeeds.
 
 ### Config and credentials
 

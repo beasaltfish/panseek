@@ -131,9 +131,9 @@ CLI 和库均支持短别名（`hn`、`gh`、`yt`、`pod`、`pm`、`news`、`dev
 | `hackernews` | `hn` | Algolia（`search` + `search_by_date`）+ Firebase 热门评论 | 无 |
 | `reddit` | — | 免 Key 网页发现（`site:reddit.com`）+ Arctic Shift 存档补全 | 无 |
 | `github` | `gh` | GitHub Search API（仓库、Issues、PRs） | 可选 `GITHUB_TOKEN`（或 `gh auth token`）提额 |
-| `arxiv` | — | arXiv Atom API（`export.arxiv.org`） | 无 |
+| `arxiv` | — | arXiv Atom API（`export.arxiv.org`，短语精确检索 + 相关性排序、分词 AND 回退，默认回溯 365 天） | 无 |
 | `polymarket` | `pm` | Gamma API 预测市场与实时赔率 | 无 |
-| `news_rss` | `news`, `rss` | Google News RSS（主）+ Bing News RSS（容灾） | 无 |
+| `news_rss` | `news`, `rss` | Google News RSS + Bing News RSS（并发合并、Bing 跳转链接还原、单源失败如实报 `partial`） | 无 |
 | `devto` | `dev` | Forem 公开文章与热门评论 API | 无 |
 | `youtube` | `yt` | `yt-dlp` 视频搜索 + VTT 字幕提取 | 本机 `yt-dlp` |
 | `podcasts` | `pod` | `yt-dlp` 长音频播客搜索 + 带时间戳的 VTT 摘要 | 本机 `yt-dlp` |
@@ -206,7 +206,7 @@ panseek auth <source>
 panseek adapter new <name>
 ```
 
-- **时间窗口**：默认最近 30 天（UTC 闭区间）。`--days` 与 `--from/--to` 互斥，`--from` 和 `--to` 必须成对传入。
+- **时间窗口**：默认最近 30 天（UTC 闭区间）；未指定日期参数时，`arxiv` 默认回溯 365 天，显式传入 `--days` 或 `--from/--to` 时以显式参数为准。`--days` 与 `--from/--to` 互斥，`--from` 和 `--to` 必须成对传入。
 - **输出格式**：
   - `table`（默认）：stdout 输出对齐表格，stderr 输出 `sources: ...` 状态汇总。
   - `md`：Markdown 报告（含发布时间、摘要与跨源 `also in ...` 提示）+ stderr 状态汇总。

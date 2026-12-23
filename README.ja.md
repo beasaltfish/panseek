@@ -131,9 +131,9 @@ const report = await search(
 | `hackernews` | `hn` | Algolia (`search` + `search_by_date`) + Firebase トップコメント | なし |
 | `reddit` | — | キー不要Web探索 (`site:reddit.com`) + Arctic Shift アーカイブ補完 | なし |
 | `github` | `gh` | GitHub Search API（リポジトリ・Issues・PR） | 任意 `GITHUB_TOKEN`（または `gh auth token`） |
-| `arxiv` | — | arXiv Atom API (`export.arxiv.org`) | なし |
+| `arxiv` | — | arXiv Atom API (`export.arxiv.org`、フレーズ検索 + 関連度順、単語ANDフォールバック、デフォルト365日) | なし |
 | `polymarket` | `pm` | Gamma API 予測市場・オッズ | なし |
-| `news_rss` | `news`, `rss` | Google News RSS（主）+ Bing News RSS（フェイルオーバー） | なし |
+| `news_rss` | `news`, `rss` | Google News RSS + Bing News RSS（並列取得・統合、Bingリダイレクト展開、片側失敗時は `partial`） | なし |
 | `devto` | `dev` | Forem 公開API（記事 + コメント） | なし |
 | `youtube` | `yt` | `yt-dlp` 動画検索 + VTT字幕抽出 | `yt-dlp` バイナリ |
 | `podcasts` | `pod` | `yt-dlp` 長尺ポッドキャスト検索 + タイムスタンプ付きVTTハイライト | `yt-dlp` バイナリ |
@@ -206,7 +206,7 @@ panseek auth <source>
 panseek adapter new <name>
 ```
 
-- **期間指定**: デフォルトは直近30日間（UTC両端含む）。`--days` と `--from/--to` は排他で、`--from` と `--to` はセット指定が必要です。
+- **期間指定**: デフォルトは直近30日間（UTC両端含む）。日付オプション未指定時、`arxiv` はデフォルトで直近365日間を対象とし、明示的な `--days` や `--from/--to` が優先されます。`--days` と `--from/--to` は排他で、`--from` と `--to` はセット指定が必要です。
 - **出力形式**: `table`（デフォルト）、`md`、`json`（完全な `SearchReport`）、`ndjson`（1行1件 + 末尾 `_meta` 行）。
 - **終了コード**: `0`（1つ以上のソースが `ok`/`no-results`/`partial`、またはヘルプ・サブコマンド成功）、`2`（引数・設定・プラグインエラー）、`3`（全ソースが利用不可または失敗）。
 

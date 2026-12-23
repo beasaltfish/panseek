@@ -131,9 +131,9 @@ Los alias funcionan en todas partes (`hn`, `gh`, `yt`, `pod`, `pm`, `news`, `dev
 | `hackernews` | `hn` | Algolia (`search` + `search_by_date`) + comentarios principales en Firebase | Ninguna |
 | `reddit` | — | Descubrimiento web sin clave (`site:reddit.com`) + enriquecimiento en Arctic Shift | Ninguna |
 | `github` | `gh` | GitHub Search API (repositorios, issues y PRs) | `GITHUB_TOKEN` opcional (o `gh auth token`) |
-| `arxiv` | — | arXiv Atom API (`export.arxiv.org`) | Ninguna |
+| `arxiv` | — | arXiv Atom API (`export.arxiv.org`, frase exacta + orden por relevancia, respaldo AND por término, ventana por defecto de 365 días) | Ninguna |
 | `polymarket` | `pm` | Gamma API de mercados de predicción y probabilidades | Ninguna |
-| `news_rss` | `news`, `rss` | Google News RSS (primario) + Bing News RSS (respaldo) | Ninguna |
+| `news_rss` | `news`, `rss` | Google News RSS + Bing News RSS (fusión concurrente, desenrollado de enlaces Bing y `partial` honesto) | Ninguna |
 | `devto` | `dev` | API pública de Forem (artículos y comentarios) | Ninguna |
 | `youtube` | `yt` | Búsqueda de videos con `yt-dlp` + subtítulos VTT | Binario `yt-dlp` |
 | `podcasts` | `pod` | Búsqueda de podcasts largos con `yt-dlp` + destacados VTT con marca de tiempo | Binario `yt-dlp` |
@@ -206,7 +206,7 @@ panseek auth <source>
 panseek adapter new <name>
 ```
 
-- **Ventana temporal**: Por defecto últimos 30 días en UTC (inclusivo). `--days` y `--from/--to` son mutuamente excluyentes; `--from` y `--to` deben proporcionarse juntos.
+- **Ventana temporal**: Por defecto últimos 30 días en UTC (inclusivo). Sin flags de fecha, `arxiv` usa una ventana por defecto de 365 días; `--days` o `--from/--to` explícitos siempre prevalecen. `--days` y `--from/--to` son mutuamente excluyentes; `--from` y `--to` deben proporcionarse juntos.
 - **Formatos**: `table` (por defecto), `md`, `json` (`SearchReport` completo), `ndjson` (un objeto JSON por línea + línea final `_meta`).
 - **Códigos de salida**: `0` (al menos una fuente en `ok`, `no-results` o `partial`, o subcomandos exitosos), `2` (error de uso, configuración o plugin), `3` (todas las fuentes solicitadas fallaron o no están disponibles).
 
