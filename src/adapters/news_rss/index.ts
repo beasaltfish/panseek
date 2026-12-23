@@ -104,7 +104,16 @@ async function fetchRssFeed(feedName: FeedName, url: URL, ctx: SearchContext): P
     return { ok: false, feed: feedName, state: "error", detail: `${feedName}: HTTP ${res.status}` };
   }
 
-  const xml = await res.text();
+  let xml: string;
+  try {
+    xml = await res.text();
+  } catch (err) {
+    if (ctx.signal.aborted || isAbortError(err)) {
+      return { ok: false, feed: feedName, state: "timeout", detail: `${feedName}: aborted` };
+    }
+    const msg = err instanceof Error ? err.message : String(err);
+    return { ok: false, feed: feedName, state: "unreachable", detail: `${feedName}: ${msg}` };
+  }
   const $ = load(xml, { xmlMode: true });
 
   if ($("rss").length === 0 || $("rss > channel").length === 0) {
@@ -229,6 +238,22 @@ async function fetchRssFeed(feedName: FeedName, url: URL, ctx: SearchContext): P
   return { ok: true, feed: feedName, parsed };
 }
 
+function interleaveFeedRows(googleRows: ParsedNewsItem[], bingRows: ParsedNewsItem[]): ParsedNewsItem[] {
+  const rows: ParsedNewsItem[] = [];
+  const count = Math.max(googleRows.length, bingRows.length);
+  for (let i = 0; i < count; i += 1) {
+    const googleRow = googleRows[i];
+    if (googleRow) {
+      rows.push(googleRow);
+    }
+    const bingRow = bingRows[i];
+    if (bingRow) {
+      rows.push(bingRow);
+    }
+  }
+  return rows;
+}
+
 function dedupeNewsItems(rows: ParsedNewsItem[], limit: number): ParsedNewsItem[] {
   const out: ParsedNewsItem[] = [];
   const byUrl = new Map<string, number>();
@@ -260,7 +285,8 @@ function dedupeNewsItems(rows: ParsedNewsItem[], limit: number): ParsedNewsItem[
       continue;
     }
 
-    const replacingRedirect = existing.isGoogleRedirect && !incoming.isGoogleRedirect;
+    const replacingRedirect =
+      existing.isGoogleRedirect && !incoming.isGoogleRedirect && incoming.urlKey !== "";
     const existingMeta: Record<string, unknown> = {};
     for (const [key, value] of Object.entries(existing.item.metadata ?? {})) {
       if (!(replacingRedirect && key === "aggregatorRedirect")) {
@@ -358,7 +384,7 @@ export const newsRssAdapter: Adapter = {
       };
     }
 
-    const rows: ParsedNewsItem[] = [...(google.ok ? google.parsed : []), ...(bing.ok ? bing.parsed : [])];
+    const rows = interleaveFeedRows(google.ok ? google.parsed : [], bing.ok ? bing.parsed : []);
     const items = dedupeNewsItems(rows, ctx.limit).map((row) => row.item);
 
     if (google.ok && bing.ok) {

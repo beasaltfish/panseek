@@ -310,4 +310,20 @@ describe("arxivAdapter", () => {
     expect(failed.status.state).toBe("schema-drift");
     expect(failed.status.detail).toContain("fallback query failed:");
   });
+
+  it("returns unreachable when reading the response body fails mid-stream", async () => {
+    const brokenBody = {
+      ok: true,
+      status: 200,
+      headers: new Headers(),
+      text: async () => {
+        throw new TypeError("stream closed");
+      },
+    } as unknown as Response;
+
+    const res = await arxivAdapter.search(ctx((async () => brokenBody) as typeof fetch));
+    expect(res.items).toEqual([]);
+    expect(res.status.state).toBe("unreachable");
+    expect(res.status.detail).toContain("stream closed");
+  });
 });

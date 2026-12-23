@@ -221,7 +221,7 @@ panseek adapter new <name>   # scaffold
 - NDJSON: one `ResultItem` per line; final `{"_meta": ...}` line. Output is buffered (written after the run completes; streaming can come later).
 - Exit codes: `0` at least one requested source ended in `ok`, `no-results`, or `partial`; `2` usage/config error; `3` every requested source was unavailable or failed (or zero ready sources in a default run). `skipped-unconfigured` counts as unavailable, so `panseek --sources x` with no X credential exits `3`. `--help` and `--version` exit `0`.
 - `--output FILE` writes the formatted report exclusively to `FILE` (stdout stays empty; stderr still prints the status summary in text modes).
-- Window: no date flag = last 30 days UTC; `--days N` = last N days; `--from/--to` = explicit inclusive bounds.
+- Window: no date flag = last 30 days UTC (an adapter's `defaultLookbackDays` may widen its effective lookback, e.g. `arxiv` 365 days); `--days N` = last N days; `--from/--to` = explicit inclusive bounds.
 - `--sources` accepts adapter aliases declared on each adapter (`hn` -> `hackernews`, `xhs` -> `xiaohongshu`).
 - `panseek setup` / `auth` never auto-run. On a non-TTY they exit without prompting and print the non-interactive equivalent (which env vars / `.env` lines to set).
 

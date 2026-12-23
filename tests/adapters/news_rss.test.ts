@@ -371,4 +371,91 @@ describe("newsRssAdapter", () => {
     expect(timedOut.status.state).toBe("timeout");
     expect(timedOut.items).toEqual([]);
   });
+
+  it("does not overwrite a Google redirect or clear aggregatorRedirect with an un-unwrapped Bing redirect", async () => {
+    const BING_UNWRAPPABLE_DUP = `<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0"><channel><title>Bing News</title>
+  <item>
+    <title>How Trump’s Crypto Company Funneled $366M to Him and His Sons</title>
+    <link>https://www.bing.com/news/apiclick.aspx?ref=FexRss</link>
+    <description>Bing summary from un-unwrapped link.</description>
+    <pubDate>Mon, 21 Dec 2026 21:55:00 GMT</pubDate>
+  </item>
+</channel></rss>`;
+
+    const res = await newsRssAdapter.search(
+      ctx(
+        route({
+          google: () => new Response(GOOGLE_RSS, { status: 200 }),
+          bing: () => new Response(BING_UNWRAPPABLE_DUP, { status: 200 }),
+        }),
+      ),
+    );
+
+    expect(res.status).toMatchObject({ state: "ok", itemCount: 1 });
+    expect(res.items[0]).toMatchObject({
+      id: "CBMijAFBVV95cUxNMzd2MGJU",
+      url: "https://news.google.com/rss/articles/CBMijAFBVV95cUxNMzd2MGJU?oc=5",
+      snippet: "Bing summary from un-unwrapped link.",
+      metadata: {
+        feed: "google+bing",
+        publisher: "ProPublica",
+        publisherDomain: "propublica.org",
+        aggregatorRedirect: true,
+      },
+    });
+  });
+
+  it("returns partial with surviving feed items when one feed fails while reading response body", async () => {
+    const brokenBodyResponse = {
+      ok: true,
+      status: 200,
+      headers: new Headers(),
+      text: async () => {
+        throw new TypeError("terminated");
+      },
+    } as unknown as Response;
+
+    const res = await newsRssAdapter.search(
+      ctx(
+        route({
+          google: () => new Response(GOOGLE_RSS, { status: 200 }),
+          bing: () => brokenBodyResponse,
+        }),
+      ),
+    );
+
+    expect(res.status.state).toBe("partial");
+    expect(res.status.detail?.toLowerCase()).toContain("bing");
+    expect(res.items).toHaveLength(1);
+    expect(res.items[0]?.id).toBe("CBMijAFBVV95cUxNMzd2MGJU");
+  });
+
+  it("interleaves Google-only and Bing-only stories so Google does not starve Bing at ctx.limit", async () => {
+    const GOOGLE_MANY = `<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0"><channel><title>Google News</title>
+  <item><title>G1 - Pub</title><link>https://news.google.com/rss/articles/g1</link><guid>g1</guid><pubDate>Mon, 21 Dec 2026 12:00:00 GMT</pubDate><description>G1</description><source url="https://pub.test">Pub</source></item>
+  <item><title>G2 - Pub</title><link>https://news.google.com/rss/articles/g2</link><guid>g2</guid><pubDate>Mon, 21 Dec 2026 11:00:00 GMT</pubDate><description>G2</description><source url="https://pub.test">Pub</source></item>
+  <item><title>G3 - Pub</title><link>https://news.google.com/rss/articles/g3</link><guid>g3</guid><pubDate>Mon, 21 Dec 2026 10:00:00 GMT</pubDate><description>G3</description><source url="https://pub.test">Pub</source></item>
+</channel></rss>`;
+
+    const BING_MANY = `<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0"><channel><title>Bing News</title>
+  <item><title>B1</title><link>https://example.org/b1</link><description>B1 summary</description><pubDate>Mon, 21 Dec 2026 12:00:00 GMT</pubDate></item>
+  <item><title>B2</title><link>https://example.org/b2</link><description>B2 summary</description><pubDate>Mon, 21 Dec 2026 11:00:00 GMT</pubDate></item>
+</channel></rss>`;
+
+    const res = await newsRssAdapter.search(
+      ctx(
+        route({
+          google: () => new Response(GOOGLE_MANY, { status: 200 }),
+          bing: () => new Response(BING_MANY, { status: 200 }),
+        }),
+        { limit: 3 },
+      ),
+    );
+
+    expect(res.status).toMatchObject({ state: "ok", itemCount: 3 });
+    expect(res.items.map((item) => item.title)).toEqual(["G1", "B1", "G2"]);
+  });
 });

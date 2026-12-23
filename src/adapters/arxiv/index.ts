@@ -112,7 +112,22 @@ async function fetchArxivFeed(
     };
   }
 
-  const body = await res.text();
+  let body: string;
+  try {
+    body = await res.text();
+  } catch (err) {
+    if (ctx.signal.aborted || isAbortError(err)) {
+      return {
+        ok: false,
+        status: { source: "arxiv", state: "timeout", attempted: true, detail: "aborted" },
+      };
+    }
+    const msg = err instanceof Error ? err.message : String(err);
+    return {
+      ok: false,
+      status: { source: "arxiv", state: "unreachable", attempted: true, detail: msg },
+    };
+  }
   const $ = load(body, { xmlMode: true });
 
   if ($("feed").length === 0) {
