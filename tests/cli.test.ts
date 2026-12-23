@@ -764,4 +764,38 @@ describe("runCli", () => {
     expect(await runCli(["auth", "unknown"], p.platform)).toBe(2);
     expect(p.getErr()).toContain("unknown");
   });
+
+  it("applies adapter defaultLookbackDays for an implicit CLI window unless --days or --from/--to is passed", async () => {
+    const seen: string[] = [];
+    const paper: Adapter = {
+      name: "paper",
+      displayName: "Paper",
+      description: "paper",
+      tier: 0,
+      defaultLookbackDays: 365,
+      requirements: {},
+      search: async (ctx) => {
+        seen.push(ctx.since);
+        return {
+          items: [{ source: "paper", id: "1", url: "https://paper.test/1", title: "T", snippet: "s" }],
+          status: { source: "paper", state: "ok", attempted: true },
+        };
+      },
+    };
+    const p1 = makePlatform({ adapters: [paper] });
+    expect(await runCli(["q", "--sources", "paper", "--format", "json"], p1.platform)).toBe(0);
+    expect(seen[0]).toBe("2025-12-21");
+    expect(JSON.parse(p1.getOut()).window).toEqual({ since: "2026-11-21", until: "2026-12-21" });
+    const p2 = makePlatform({ adapters: [paper] });
+    expect(await runCli(["q", "--sources", "paper", "--days", "7", "--format", "json"], p2.platform)).toBe(0);
+    expect(seen[1]).toBe("2026-12-14");
+    const p3 = makePlatform({ adapters: [paper] });
+    expect(
+      await runCli(
+        ["q", "--sources", "paper", "--from", "2026-12-01", "--to", "2026-12-10", "--format", "json"],
+        p3.platform,
+      ),
+    ).toBe(0);
+    expect(seen[2]).toBe("2026-12-01");
+  });
 });

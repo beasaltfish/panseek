@@ -13,6 +13,7 @@ import type {
   WebSearchOutcome,
   Window,
 } from "./types.js";
+import { resolveWindow } from "./window.js";
 
 const DEFAULT_LIMIT = 20;
 const DEFAULT_DEPTH: Depth = "default";
@@ -23,6 +24,7 @@ const DEFAULT_CONCURRENCY = 6;
 export interface RunOptions {
   query: string;
   window: Window;
+  windowIsDefault?: boolean;
   sources: string[];
   limit?: number;
   depth?: Depth;
@@ -187,11 +189,21 @@ export async function runSearch(
       controller.abort("timeout");
     }, timeoutMs);
 
+    const lookbackDays = adapter.defaultLookbackDays;
+    const adapterWindow =
+      options.windowIsDefault === true &&
+      lookbackDays !== undefined &&
+      Number.isInteger(lookbackDays) &&
+      lookbackDays >= 1 &&
+      lookbackDays <= 3650
+        ? resolveWindow({ days: lookbackDays }, new Date(`${options.window.until}T00:00:00Z`))
+        : options.window;
+
     const execFn = deps.exec;
     const ctx: SearchContext = {
       query: options.query,
-      since: options.window.since,
-      until: options.window.until,
+      since: adapterWindow.since,
+      until: adapterWindow.until,
       today,
       limit,
       depth,

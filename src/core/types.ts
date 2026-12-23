@@ -94,6 +94,8 @@ export interface Adapter {
   tier: 0 | 1 | 2;
   aliases?: string[];
   defaultTimeoutMs?: number;
+  /** Default lookback window in days; applies only when the caller passes no date flags (--days/--from/--to). */
+  defaultLookbackDays?: number;
   runtime?: "any" | "node";
   requirements: {
     anyOf?: RequirementOption[];

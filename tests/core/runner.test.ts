@@ -174,4 +174,42 @@ describe("runSearch", () => {
     expect(report.sources.mixed?.state).toBe("partial");
     expect(report.sources.mixed?.itemCount).toBe(1);
   });
+
+  it("applies adapter.defaultLookbackDays only when the window is the implicit default", async () => {
+    let seenSince = "";
+    let seenUntil = "";
+    const reg = createRegistry([
+      make(
+        "paper",
+        async (ctx) => {
+          seenSince = ctx.since;
+          seenUntil = ctx.until;
+          return { items: [], status: { source: "paper", state: "no-results", attempted: true } };
+        },
+        { defaultLookbackDays: 365 },
+      ),
+    ]);
+    const report = await runSearch(reg, { ...base, windowIsDefault: true, sources: ["paper"] }, deps());
+    expect(seenSince).toBe("2025-12-21");
+    expect(seenUntil).toBe("2026-12-21");
+    expect(report.window).toEqual(window);
+    await runSearch(reg, { ...base, windowIsDefault: false, sources: ["paper"] }, deps());
+    expect(seenSince).toBe("2026-11-21");
+
+    for (const bad of [0, -5, 1.5, 3651]) {
+      let seenBad = "";
+      const badReg = createRegistry([
+        make(
+          "bad",
+          async (ctx) => {
+            seenBad = ctx.since;
+            return { items: [], status: { source: "bad", state: "no-results", attempted: true } };
+          },
+          { defaultLookbackDays: bad },
+        ),
+      ]);
+      await runSearch(badReg, { ...base, windowIsDefault: true, sources: ["bad"] }, deps());
+      expect(seenBad).toBe("2026-11-21");
+    }
+  });
 });

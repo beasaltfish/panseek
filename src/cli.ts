@@ -701,6 +701,8 @@ export async function runCli(argv: string[], platform: CliPlatform): Promise<num
         {
           query,
           window: timeWindow,
+          windowIsDefault:
+            daysParsed.value === undefined && options.from === undefined && options.to === undefined,
           sources: sourcesResult.sources,
           limit: limitParsed.value,
           depth,

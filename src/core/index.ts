@@ -153,6 +153,7 @@ export async function search(options: SearchOptions, runtime?: SearchRuntime): P
     {
       query: options.query,
       window: timeWindow,
+      windowIsDefault: options.days === undefined && options.from === undefined && options.to === undefined,
       sources: requestedSources,
       limit: options.limit,
       depth: options.depth,

@@ -203,4 +203,31 @@ describe("search (panseek/core & panseek library APIs)", () => {
       rmSync(dir, { recursive: true, force: true });
     }
   });
+
+  it("uses an adapter defaultLookbackDays for an implicit core window and lets explicit days win", async () => {
+    const seen: string[] = [];
+    const paper: Adapter = {
+      name: "paper",
+      displayName: "Paper",
+      description: "paper",
+      tier: 0,
+      defaultLookbackDays: 365,
+      requirements: {},
+      search: async (ctx) => {
+        seen.push(ctx.since);
+        return { items: [], status: { source: "paper", state: "no-results", attempted: true } };
+      },
+    };
+    const runtime = {
+      adapters: [paper],
+      env: {},
+      now: () => new Date("2026-12-21T00:00:00Z"),
+      webSearch: async () => ({ items: [], state: "no-results" as const }),
+    };
+    const r1 = await coreSearch({ query: "q", sources: ["paper"] }, runtime);
+    expect(seen[0]).toBe("2025-12-21");
+    expect(r1.window).toEqual({ since: "2026-11-21", until: "2026-12-21" });
+    await coreSearch({ query: "q", sources: ["paper"], days: 7 }, runtime);
+    expect(seen[1]).toBe("2026-12-14");
+  });
 });
