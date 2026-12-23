@@ -62,6 +62,7 @@ describe("arxivAdapter", () => {
     expect(arxivAdapter.displayName).toBe("arXiv");
     expect(arxivAdapter.tier).toBe(0);
     expect(arxivAdapter.runtime).toBe("any");
+    expect(arxivAdapter.defaultLookbackDays).toBe(365);
     expect(arxivAdapter.requirements).toEqual({});
   });
 
@@ -86,8 +87,10 @@ describe("arxivAdapter", () => {
     expect(requestedUrls).toHaveLength(1);
     const parsedUrl = new URL(requestedUrls[0] ?? "");
     expect(parsedUrl.origin + parsedUrl.pathname).toBe("https://export.arxiv.org/api/query");
-    expect(parsedUrl.searchParams.get("search_query")).toBe("all:sparse attention & transformers 中文");
-    expect(parsedUrl.searchParams.get("sortBy")).toBe("submittedDate");
+    expect(parsedUrl.searchParams.get("search_query")).toBe(
+      'all:"sparse attention & transformers 中文" AND submittedDate:[202611210000 TO 202612220000]',
+    );
+    expect(parsedUrl.searchParams.get("sortBy")).toBe("relevance");
     expect(parsedUrl.searchParams.get("sortOrder")).toBe("descending");
     expect(parsedUrl.searchParams.get("max_results")).toBe("20");
     expect(requestedHeaders[0]).toEqual({
@@ -129,6 +132,7 @@ describe("arxivAdapter", () => {
     );
     const parsedUrl = new URL(requestedUrls[0] ?? "");
     expect(parsedUrl.searchParams.get("max_results")).toBe("50");
+    expect(parsedUrl.searchParams.get("sortBy")).toBe("relevance");
     expect(res.items.map((i) => i.id)).toEqual(["2612.01234v1", "2612.05678v2"]);
   });
 
@@ -187,5 +191,123 @@ describe("arxivAdapter", () => {
     );
     expect(res.items).toEqual([]);
     expect(res.status.state).toBe("no-results");
+  });
+
+  it("falls back to quoted AND terms only when the phrase query returns zero entries", async () => {
+    const urls: string[] = [];
+    let call = 0;
+    const res = await arxivAdapter.search(
+      ctx(
+        (async (input: string | URL) => {
+          urls.push(String(input));
+          call += 1;
+          return new Response(call === 1 ? EMPTY_ATOM : SAMPLE_ATOM, { status: 200 });
+        }) as typeof fetch,
+        { query: "sparse attention" },
+      ),
+    );
+    expect(urls).toHaveLength(2);
+    expect(new URL(urls[0] ?? "").searchParams.get("search_query")).toBe(
+      'all:"sparse attention" AND submittedDate:[202611210000 TO 202612220000]',
+    );
+    expect(new URL(urls[1] ?? "").searchParams.get("search_query")).toBe(
+      'all:"sparse" AND all:"attention" AND submittedDate:[202611210000 TO 202612220000]',
+    );
+    expect(res.status).toMatchObject({ state: "ok", itemCount: 2 });
+  });
+
+  it("returns no-results after the fallback also returns zero entries, and does not retry a single-token or empty query", async () => {
+    let emptyCalls = 0;
+    const empty = await arxivAdapter.search(
+      ctx(
+        (async () => {
+          emptyCalls += 1;
+          return new Response(EMPTY_ATOM, { status: 200 });
+        }) as typeof fetch,
+        { query: '""' },
+      ),
+    );
+    expect(emptyCalls).toBe(0);
+    expect(empty.status).toMatchObject({ state: "no-results", attempted: true, itemCount: 0 });
+
+    let singleCalls = 0;
+    const single = await arxivAdapter.search(
+      ctx(
+        (async () => {
+          singleCalls += 1;
+          return new Response(EMPTY_ATOM, { status: 200 });
+        }) as typeof fetch,
+        { query: "sparse" },
+      ),
+    );
+    expect(singleCalls).toBe(1);
+    expect(single.status.state).toBe("no-results");
+
+    let multiCalls = 0;
+    const multi = await arxivAdapter.search(
+      ctx(
+        (async () => {
+          multiCalls += 1;
+          return new Response(EMPTY_ATOM, { status: 200 });
+        }) as typeof fetch,
+        { query: "sparse attention" },
+      ),
+    );
+    expect(multiCalls).toBe(2);
+    expect(multi.status.state).toBe("no-results");
+  });
+
+  it("does not trigger the AND fallback when the first request fails (429 or network error)", async () => {
+    const limitedUrls: string[] = [];
+    const limited = await arxivAdapter.search(
+      ctx(
+        (async (input: string | URL) => {
+          limitedUrls.push(String(input));
+          return new Response("Too Many Requests", {
+            status: 429,
+            headers: { "Retry-After": "0" },
+          });
+        }) as typeof fetch,
+        { query: "sparse attention" },
+      ),
+    );
+    // fetchWithRetry retries 429 once on the same phrase URL; never sends the AND fallback.
+    expect(limitedUrls.length).toBeGreaterThanOrEqual(1);
+    for (const u of limitedUrls) {
+      expect(new URL(u).searchParams.get("search_query")).toBe(
+        'all:"sparse attention" AND submittedDate:[202611210000 TO 202612220000]',
+      );
+    }
+    expect(limited.status.state).toBe("rate-limited");
+
+    let netCalls = 0;
+    const netErr = await arxivAdapter.search(
+      ctx(
+        (async () => {
+          netCalls += 1;
+          throw new TypeError("fetch failed");
+        }) as typeof fetch,
+        { query: "sparse attention" },
+      ),
+    );
+    expect(netCalls).toBe(1);
+    expect(netErr.status.state).toBe("unreachable");
+  });
+
+  it("prefixes fallback failure details when the fallback request fails", async () => {
+    let call = 0;
+    const failed = await arxivAdapter.search(
+      ctx(
+        (async () => {
+          call += 1;
+          return call === 1
+            ? new Response(EMPTY_ATOM, { status: 200 })
+            : new Response("<html>error</html>", { status: 200 });
+        }) as typeof fetch,
+        { query: "sparse attention" },
+      ),
+    );
+    expect(failed.status.state).toBe("schema-drift");
+    expect(failed.status.detail).toContain("fallback query failed:");
   });
 });
