@@ -3,18 +3,18 @@
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="./assets/banner-dark.svg" />
   <source media="(prefers-color-scheme: light)" srcset="./assets/banner-light.svg" />
-  <img alt="panseek — 1つのコマンドで14プラットフォームを横断検索" src="./assets/banner-light.svg" width="100%" />
+  <img alt="panseek — 1つのコマンドで20プラットフォームを横断検索" src="./assets/banner-light.svg" width="100%" />
 </picture>
 
 <br />
 
 **HN、Reddit、GitHub、arXiv、YouTube、Podcast、ニュース、Polymarket、Dev.to、Bluesky、X、TikTok、小紅書（Xiaohongshu）を1コマンドで並列検索。**  
-*10ソースがAPIキー不要ですぐ使える · LLMなし · 誠実なソース別ステータス · Node &amp; Edge対応 TypeScript SDK*
+*14ソースがAPIキー不要ですぐ使える · LLMなし · 誠実なソース別ステータス · Node &amp; Edge対応 TypeScript SDK*
 
 <p>
   <a href="./LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-10B981?style=flat-square" /></a>
   <img alt="Node 20+" src="https://img.shields.io/badge/node-20%2B-339933?style=flat-square" />
-  <img alt="10 Keyless Sources" src="https://img.shields.io/badge/keyless%20sources-10%20%2F%2014-0284C7?style=flat-square" />
+  <img alt="14 Keyless Sources" src="https://img.shields.io/badge/keyless%20sources-14%20%2F%2020-0284C7?style=flat-square" />
   <img alt="Zero LLM and Telemetry" src="https://img.shields.io/badge/LLM%20%2F%20telemetry-zero-0F172A?style=flat-square" />
   <img alt="Edge-Safe Core" src="https://img.shields.io/badge/panseek%2Fcore-edge--safe-6366F1?style=flat-square" />
 </p>
@@ -27,7 +27,7 @@
   <a href="#クイックスタート">クイックスタート</a> ·
   <a href="#なぜ-panseek-なのか">なぜ panseek か</a> ·
   <a href="#ユースケース">AIエージェント &amp; SDK</a> ·
-  <a href="#14の組み込みソース">14のソース</a> ·
+  <a href="#20の組み込みソース">20のソース</a> ·
   <a href="#10行でプラグインを書く">プラグイン</a> ·
   <a href="#リファレンス">リファレンス</a>
 </p>
@@ -42,7 +42,7 @@
 
 ## クイックスタート
 
-インストール不要・APIキー不要で10ソースをすぐに検索できます：
+インストール不要・APIキー不要で14ソースをすぐに検索できます：
 
 ```bash
 npx panseek "local llm"
@@ -51,7 +51,7 @@ npx panseek "local llm"
 現在の環境で利用可能なソースの確認や対話セットアップ：
 
 ```bash
-panseek sources   # 全14ソースのTierと不足している要件を一覧表示
+panseek sources   # 全20ソースのTierと不足している要件を一覧表示
 panseek doctor    # バイナリ・ローカルサービス・プラグイン・設定を診断（シークレット値は一切表示しません）
 panseek setup     # Tier 1/2 認証情報の対話式セットアップ（TTY専用・オプトイン）
 ```
@@ -64,7 +64,7 @@ panseek setup     # Tier 1/2 認証情報の対話式セットアップ（TTY専
 
 | 機能・特徴 | **panseek** | 有料検索APIラッパー | LLM内蔵リサーチエージェント |
 |---|---|---|---|
-| **キー不要で使えるソース** | **10 / 14 ソースが完全無料・キー不要** | 0（事前に複数キーが必要） | 通常1〜2個の有料APIに依存 |
+| **キー不要で使えるソース** | **14 / 20 ソースが完全無料・キー不要** | 0（事前に複数キーが必要） | 通常1〜2個の有料APIに依存 |
 | **コア内のLLM** | **ゼロ** — 純粋な構造化データ、トークン消費なし | なし | 特定モデルに密結合 |
 | **失敗時の誠実さ** | **10種類の明示的ステータス**（`rate-limited`, `skipped-unconfigured`, `partial`…）— 偽の `no-results` を返さない | 空配列 `[]` や例外になりがち | 情報欠落を隠したりハルシネーションが起きやすい |
 | **Edge / Serverless対応** | **`panseek/core` は `node:*` インポートゼロ**（Workers / Vercel Edge対応） | Node専用 | サーバー/Python依存が重い |
@@ -119,11 +119,11 @@ const report = await search(
 
 ---
 
-## 14の組み込みソース
+## 20の組み込みソース
 
-エイリアス（`hn`, `gh`, `yt`, `pod`, `pm`, `news`, `dev`, `bsky`, `twitter`, `tt`, `xhs`）はどこでも利用可能です。未設定の Tier 1/2 ソースは必ず `skipped-unconfigured` を返し、偽の `no-results` にはしません。
+エイリアス（`hn`, `gh`, `yt`, `pod`, `pm`, `news`, `dev`, `bsky`, `twitter`, `tt`, `xhs`, `st`, `v2`, `jj`, `bili`, `th`, `ig`）はどこでも利用可能です。未設定の Tier 1/2 ソースは必ず `skipped-unconfigured` を返し、偽の `no-results` にはしません。
 
-### Tier 0 — キー不要（10ソース・すぐ利用可能）
+### Tier 0 — キー不要（14ソース・すぐ利用可能）
 
 | ソース | エイリアス | 検索方式 | オプション拡張 / 依存 |
 |---|---|---|---|
@@ -137,8 +137,12 @@ const report = await search(
 | `devto` | `dev` | Forem 公開API（記事 + コメント） | なし |
 | `youtube` | `yt` | `yt-dlp` 動画検索 + VTT字幕抽出 | `yt-dlp` バイナリ |
 | `podcasts` | `pod` | `yt-dlp` 長尺ポッドキャスト検索 + タイムスタンプ付きVTTハイライト | `yt-dlp` バイナリ |
+| `stocktwits` | `st` | 公開シンボルストリーム + シンボル検索（金融トピック判定、Bullish/Bearish 感情集計） | なし |
+| `v2ex` | `v2` | SOV2EX 全文検索 + V2EX 返信補完 | なし |
+| `juejin` | `jj` | Juejin 公開検索 + コメントAPI（エンゲージメント混合スコア順） | なし |
+| `bilibili` | `bili` | Bilibili 公開動画検索 + 返信API（`pubdate` 期間指定） | なし |
 
-### Tier 1 & Tier 2 — 無料アカウント / 任意認証・ローカルサービス（4ソース）
+### Tier 1 & Tier 2 — 無料アカウント / 任意認証・ローカルサービス（6ソース）
 
 | ソース | Tier | エイリアス | 必要要件（いずれか1つ） |
 |---|---|---|---|
@@ -146,6 +150,8 @@ const report = await search(
 | `x` | 2 | `twitter` | `X_BEARER_TOKEN` → `XAI_API_KEY` → `AUTH_TOKEN`+`CT0` → 明示的ブラウザCookie同意（`PANSEEK_BROWSER_CONSENT=true` + `PANSEEK_FROM_BROWSER=<browser>`、macOS/Linux） |
 | `tiktok` | 2 | `tt` | `SCRAPECREATORS_API_KEY`、またはキー不要フォールバック（`site:tiktok.com` + `yt-dlp`） |
 | `xiaohongshu` | 2 | `xhs` | ローカル `xiaohongshu-mcp` サービス（`http://localhost:18060`、任意 `XIAOHONGSHU_API_BASE`） |
+| `threads` | 2 | `th` | `SCRAPECREATORS_API_KEY` または `THREADS_ACCESS_TOKEN`（公式Graph `keyword_search`） |
+| `instagram` | 2 | `ig`, `reels` | `SCRAPECREATORS_API_KEY`、またはキー不要フォールバック（`site:instagram.com` + `yt-dlp`） |
 
 ---
 

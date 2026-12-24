@@ -15,10 +15,10 @@
 - `src/cli.ts` — testable CLI commands (`search`, `sources`, `doctor`, `setup`, `auth`, `adapter new`), flag parsing, exit-code, and output logic
 - `src/core/` — runtime-agnostic core (`index.ts`, `types.ts`, `window.ts`, `config.ts`, `http.ts`, `registry.ts`, `runner.ts`, `pacing.ts`, `websearch.ts`, `normalize.ts`, `rank.ts`, `output.ts`, `wizard.ts`)
 - `src/platform/` — Node-only helpers (`node-config.ts`, `binaries.ts`, `exec.ts`, `services.ts`, `env-file.ts`, `browser-cookies.ts`, `plugins.ts`, `scaffold.ts`, `tty.ts`)
-- `src/adapters/` — 14 built-in v1 adapters registered in `index.ts`:
-  - Tier 0 (10): `web/`, `hackernews/`, `reddit/`, `github/`, `arxiv/`, `polymarket/`, `news_rss/`, `devto/`, `youtube/`, `podcasts/`
+- `src/adapters/` — 20 built-in v1 adapters registered in `index.ts`:
+  - Tier 0 (14): `web/`, `hackernews/`, `reddit/`, `github/`, `arxiv/`, `polymarket/`, `news_rss/`, `devto/`, `youtube/`, `podcasts/`, `stocktwits/`, `v2ex/`, `juejin/`, `bilibili/`
   - Tier 1 (1): `bluesky/`
-  - Tier 2 (3): `x/`, `tiktok/`, `xiaohongshu/`
+  - Tier 2 (5): `x/`, `tiktok/`, `xiaohongshu/`, `threads/`, `instagram/`
 - `tests/` — Vitest unit, fixture, contract, CLI, and runtime-boundary tests (`tests/core/boundary.test.ts`); opt-in live checks live under `tests/live/`
 - `scripts/check-edge.mjs` — verifies `dist/core/index.js` and its relative import closure contain no `node:*` or full `cheerio` imports
 - `.github/workflows/` — GitHub Actions CI (`ci.yml`) and npm Trusted Publishing release (`release.yml`) workflows

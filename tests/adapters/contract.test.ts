@@ -19,6 +19,12 @@ const EXPECTED_ADAPTERS = [
   "x",
   "tiktok",
   "xiaohongshu",
+  "stocktwits",
+  "v2ex",
+  "juejin",
+  "bilibili",
+  "threads",
+  "instagram",
 ];
 
 const EXPECTED_TIERS: Record<string, Adapter["tier"]> = {
@@ -36,9 +42,19 @@ const EXPECTED_TIERS: Record<string, Adapter["tier"]> = {
   x: 2,
   tiktok: 2,
   xiaohongshu: 2,
+  stocktwits: 0,
+  v2ex: 0,
+  juejin: 0,
+  bilibili: 0,
+  threads: 2,
+  instagram: 2,
 };
 
-const TIER_1_2_ADAPTERS = ["bluesky", "x", "tiktok", "xiaohongshu"];
+const QUERY_BY_ADAPTER: Record<string, string> = {
+  stocktwits: "$AAPL stock",
+};
+
+const TIER_1_2_ADAPTERS = ["bluesky", "x", "tiktok", "xiaohongshu", "threads", "instagram"];
 
 const DUMMY_CONFIG_BY_ADAPTER: Record<string, Record<string, string | undefined>> = {
   bluesky: {
@@ -52,11 +68,17 @@ const DUMMY_CONFIG_BY_ADAPTER: Record<string, Record<string, string | undefined>
     SCRAPECREATORS_API_KEY: "dummy-scrapecreators-key",
   },
   xiaohongshu: {},
+  threads: {
+    SCRAPECREATORS_API_KEY: "dummy-scrapecreators-key",
+  },
+  instagram: {
+    SCRAPECREATORS_API_KEY: "dummy-scrapecreators-key",
+  },
 };
 
 function makeBaseContext(adapterName: string): Omit<SearchContext, "fetch" | "webSearch" | "exec"> {
   return {
-    query: "typescript",
+    query: QUERY_BY_ADAPTER[adapterName] ?? "typescript",
     since: "2026-11-22",
     until: "2026-12-22",
     today: "2026-12-22",
@@ -69,22 +91,24 @@ function makeBaseContext(adapterName: string): Omit<SearchContext, "fetch" | "we
 }
 
 describe("built-in adapter contract", () => {
-  it("registers all 14 built-in v1 adapters (10 Tier 0, 1 Tier 1, 3 Tier 2)", () => {
+  it("registers all 20 built-in v1 adapters (14 Tier 0, 1 Tier 1, 5 Tier 2)", () => {
     expect(builtInAdapters.map((adapter) => adapter.name)).toEqual(EXPECTED_ADAPTERS);
-    expect(builtInAdapters).toHaveLength(14);
-    expect(builtInAdapters.filter((adapter) => adapter.tier === 0)).toHaveLength(10);
+    expect(builtInAdapters).toHaveLength(20);
+    expect(builtInAdapters.filter((adapter) => adapter.tier === 0)).toHaveLength(14);
     expect(builtInAdapters.filter((adapter) => adapter.tier === 1).map((a) => a.name)).toEqual(["bluesky"]);
     expect(builtInAdapters.filter((adapter) => adapter.tier === 2).map((a) => a.name)).toEqual([
       "x",
       "tiktok",
       "xiaohongshu",
+      "threads",
+      "instagram",
     ]);
   });
 
   it("registers without duplicate names or alias collisions", () => {
     expect(() => createRegistry(builtInAdapters)).not.toThrow();
     const registry = createRegistry(builtInAdapters);
-    expect(registry.list()).toHaveLength(14);
+    expect(registry.list()).toHaveLength(20);
   });
 
   it("reports skipped-unconfigured (never no-results) for every Tier 1/2 adapter when unconfigured", async () => {

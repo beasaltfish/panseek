@@ -3,18 +3,18 @@
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="./assets/banner-dark.svg" />
   <source media="(prefers-color-scheme: light)" srcset="./assets/banner-light.svg" />
-  <img alt="panseek — 一条命令搜遍 14 个平台" src="./assets/banner-light.svg" width="100%" />
+  <img alt="panseek — 一条命令搜遍 20 个平台" src="./assets/banner-light.svg" width="100%" />
 </picture>
 
 <br />
 
 **一条命令并发搜遍 HN、Reddit、GitHub、arXiv、YouTube、播客、新闻、Polymarket、Dev.to、Bluesky、X、TikTok 与小红书。**  
-*10 个数据源零 API Key 开箱即用 · 零 LLM · 诚实分源状态 · Node 与 Edge 双入口 TypeScript SDK*
+*14 个数据源零 API Key 开箱即用 · 零 LLM · 诚实分源状态 · Node 与 Edge 双入口 TypeScript SDK*
 
 <p>
   <a href="./LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-10B981?style=flat-square" /></a>
   <img alt="Node 20+" src="https://img.shields.io/badge/node-20%2B-339933?style=flat-square" />
-  <img alt="10 个免 Key 源" src="https://img.shields.io/badge/免%20Key%20数据源-10%20%2F%2014-0284C7?style=flat-square" />
+  <img alt="14 个免 Key 源" src="https://img.shields.io/badge/免%20Key%20数据源-14%20%2F%2020-0284C7?style=flat-square" />
   <img alt="零 LLM 与零遥测" src="https://img.shields.io/badge/LLM%20%2F%20遥测-零-0F172A?style=flat-square" />
   <img alt="Edge-Safe Core" src="https://img.shields.io/badge/panseek%2Fcore-Edge%20可用-6366F1?style=flat-square" />
 </p>
@@ -27,7 +27,7 @@
   <a href="#快速开始">快速开始</a> ·
   <a href="#为什么选择-panseek">为什么选 panseek</a> ·
   <a href="#高频使用场景">AI Agent 与 SDK</a> ·
-  <a href="#14-个内置数据源">14 个数据源</a> ·
+  <a href="#20-个内置数据源">20 个数据源</a> ·
   <a href="#10-行代码写一个插件">插件扩展</a> ·
   <a href="#完整参考手册">完整参考</a>
 </p>
@@ -42,7 +42,7 @@
 
 ## 快速开始
 
-无需安装、无需配置任何 API Key，直接体验 10 个免密钥数据源：
+无需安装、无需配置任何 API Key，直接体验 14 个免密钥数据源：
 
 ```bash
 npx panseek "local llm"
@@ -51,7 +51,7 @@ npx panseek "local llm"
 查看当前机器上哪些源已就绪、一键体检环境或配置可选凭据：
 
 ```bash
-panseek sources   # 列出全部 14 个源的分级与缺失依赖
+panseek sources   # 列出全部 20 个源的分级与缺失依赖
 panseek doctor    # 检查二进制工具、本地服务、插件与配置状态（绝不打印密钥值）
 panseek setup     # 可选交互式配置向导（仅 TTY 生效，写入 0600 权限 .env）
 ```
@@ -64,7 +64,7 @@ panseek setup     # 可选交互式配置向导（仅 TTY 生效，写入 0600 �
 
 | 能力维度 | **panseek** | 传统付费搜索 API 封装 | 内置 LLM 的研究 Agent |
 |---|---|---|---|
-| **免 Key 开箱可用** | **10 / 14 个源零 Key 直接跑** | 0（必须先填一堆 Key） | 通常依赖 1–2 个付费 API |
+| **免 Key 开箱可用** | **14 / 20 个源零 Key 直接跑** | 0（必须先填一堆 Key） | 通常依赖 1–2 个付费 API |
 | **是否内置 LLM** | **零 LLM** — 纯结构化管道，不抢控制权、不烧 Token | 无 | 与特定模型强绑定 |
 | **失败透明度** | **10 种诚实状态**（`rate-limited`、`skipped-unconfigured`、`partial`…），绝不拿假 `no-results` 骗人 | 经常静默返回空数组或直接报错中断 | 容易掩盖信息缺口甚至产生幻觉 |
 | **Edge / Serverless 兼容** | **`panseek/core` 零 `node:*` 导入**（支持 Workers / Vercel Edge） | 仅限 Node | 服务端 / Python 较重 |
@@ -119,11 +119,11 @@ const report = await search(
 
 ---
 
-## 14 个内置数据源
+## 20 个内置数据源
 
-CLI 和库均支持短别名（`hn`、`gh`、`yt`、`pod`、`pm`、`news`、`dev`、`bsky`、`twitter`、`tt`、`xhs`）。未配置的 Tier 1 / Tier 2 源永远诚实返回 `skipped-unconfigured`，绝不伪装成 `no-results`。
+CLI 和库均支持短别名（`hn`、`gh`、`yt`、`pod`、`pm`、`news`、`dev`、`bsky`、`twitter`、`tt`、`xhs`、`st`、`v2`、`jj`、`bili`、`th`、`ig`）。未配置的 Tier 1 / Tier 2 源永远诚实返回 `skipped-unconfigured`，绝不伪装成 `no-results`。
 
-### Tier 0 — 免密钥（10 个源，开箱即用）
+### Tier 0 — 免密钥（14 个源，开箱即用）
 
 | 数据源 | 别名 | 检索机制 | 可选增强 / 依赖 |
 |---|---|---|---|
@@ -137,8 +137,12 @@ CLI 和库均支持短别名（`hn`、`gh`、`yt`、`pod`、`pm`、`news`、`dev
 | `devto` | `dev` | Forem 公开文章与热门评论 API | 无 |
 | `youtube` | `yt` | `yt-dlp` 视频搜索 + VTT 字幕提取 | 本机 `yt-dlp` |
 | `podcasts` | `pod` | `yt-dlp` 长音频播客搜索 + 带时间戳的 VTT 摘要 | 本机 `yt-dlp` |
+| `stocktwits` | `st` | 公开 symbol 流与 symbol 搜索（金融主题门控、Bullish/Bearish 情绪汇总） | 无 |
+| `v2ex` | `v2` | SOV2EX 全文搜索 + V2EX 回复补全 | 无 |
+| `juejin` | `jj` | 掘金公开搜索与评论 API（互动混合分排序） | 无 |
+| `bilibili` | `bili` | B 站公开视频搜索与评论 API（`pubdate` 窗口限制） | 无 |
 
-### Tier 1 & Tier 2 — 免费账号 / 可选凭据 / 本地服务（4 个源）
+### Tier 1 & Tier 2 — 免费账号 / 可选凭据 / 本地服务（6 个源）
 
 | 数据源 | 分级 | 别名 | 所需条件（满足任一即可） |
 |---|---|---|---|
@@ -146,6 +150,8 @@ CLI 和库均支持短别名（`hn`、`gh`、`yt`、`pod`、`pm`、`news`、`dev
 | `x` | Tier 2 | `twitter` | 按优先级：`X_BEARER_TOKEN` → `XAI_API_KEY` → `AUTH_TOKEN`+`CT0` → 显式授权读取浏览器 Cookie（`PANSEEK_BROWSER_CONSENT=true` + `PANSEEK_FROM_BROWSER=<browser>`，macOS/Linux） |
 | `tiktok` | Tier 2 | `tt` | `SCRAPECREATORS_API_KEY`，或免 Key 回退（`site:tiktok.com` + `yt-dlp`） |
 | `xiaohongshu` | Tier 2 | `xhs` | 本地运行的 `xiaohongshu-mcp` 服务（默认 `http://localhost:18060`，可选 `XIAOHONGSHU_API_BASE`） |
+| `threads` | Tier 2 | `th` | `SCRAPECREATORS_API_KEY` 或 `THREADS_ACCESS_TOKEN`（官方 Graph `keyword_search`） |
+| `instagram` | Tier 2 | `ig`, `reels` | `SCRAPECREATORS_API_KEY`，或无 Key 回退（`site:instagram.com` + `yt-dlp`） |
 
 ---
 

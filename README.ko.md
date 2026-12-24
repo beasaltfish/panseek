@@ -3,18 +3,18 @@
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="./assets/banner-dark.svg" />
   <source media="(prefers-color-scheme: light)" srcset="./assets/banner-light.svg" />
-  <img alt="panseek — 한 번의 호출로 14개 플랫폼 통합 검색" src="./assets/banner-light.svg" width="100%" />
+  <img alt="panseek — 한 번의 호출로 20개 플랫폼 통합 검색" src="./assets/banner-light.svg" width="100%" />
 </picture>
 
 <br />
 
 **단 한 줄의 명령으로 HN, Reddit, GitHub, arXiv, YouTube, 팟캐스트, 뉴스, Polymarket, Dev.to, Bluesky, X, TikTok, 샤오홍슈(Xiaohongshu)를 병렬 검색하세요.**  
-*10개 소스 API 키 없이 바로 사용 · LLM 없음 · 정직한 소스별 상태 · Node &amp; Edge TypeScript SDK*
+*14개 소스 API 키 없이 바로 사용 · LLM 없음 · 정직한 소스별 상태 · Node &amp; Edge TypeScript SDK*
 
 <p>
   <a href="./LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-10B981?style=flat-square" /></a>
   <img alt="Node 20+" src="https://img.shields.io/badge/node-20%2B-339933?style=flat-square" />
-  <img alt="10 Keyless Sources" src="https://img.shields.io/badge/keyless%20sources-10%20%2F%2014-0284C7?style=flat-square" />
+  <img alt="14 Keyless Sources" src="https://img.shields.io/badge/keyless%20sources-14%20%2F%2020-0284C7?style=flat-square" />
   <img alt="Zero LLM and Telemetry" src="https://img.shields.io/badge/LLM%20%2F%20telemetry-zero-0F172A?style=flat-square" />
   <img alt="Edge-Safe Core" src="https://img.shields.io/badge/panseek%2Fcore-edge--safe-6366F1?style=flat-square" />
 </p>
@@ -27,7 +27,7 @@
   <a href="#빠른-시작">빠른 시작</a> ·
   <a href="#왜-panseek인가">왜 panseek인가</a> ·
   <a href="#주요-활용-사례">AI 에이전트 &amp; SDK</a> ·
-  <a href="#14개-내장-소스">14개 소스</a> ·
+  <a href="#20개-내장-소스">20개 소스</a> ·
   <a href="#10줄로-플러그인-만들기">플러그인</a> ·
   <a href="#레퍼런스">레퍼런스</a>
 </p>
@@ -42,7 +42,7 @@
 
 ## 빠른 시작
 
-설치도, API 키 설정도 필요 없이 10개 소스를 바로 검색할 수 있습니다:
+설치도, API 키 설정도 필요 없이 14개 소스를 바로 검색할 수 있습니다:
 
 ```bash
 npx panseek "local llm"
@@ -51,7 +51,7 @@ npx panseek "local llm"
 현재 환경에서 준비된 소스를 확인하고 필요 시 대화형으로 설정하세요:
 
 ```bash
-panseek sources   # 14개 전체 소스의 Tier와 필요한 조건 확인
+panseek sources   # 20개 전체 소스의 Tier와 필요한 조건 확인
 panseek doctor    # 바이너리, 로컬 서비스, 플러그인, 설정 진단 (시크릿 값은 절대 출력하지 않음)
 panseek setup     # Tier 1/2 인증 정보 대화형 설정 마법사 (TTY 전용, 옵트인)
 ```
@@ -64,7 +64,7 @@ panseek setup     # Tier 1/2 인증 정보 대화형 설정 마법사 (TTY 전�
 
 | 항목 | **panseek** | 유료 검색 API 래퍼 | LLM 내장 리서치 에이전트 |
 |---|---|---|---|
-| **API 키 없이 사용 가능** | **10 / 14개 소스 완전 무료·무키** | 0 (사전 키 발급 필수) | 보통 1~2개 유료 API 의존 |
+| **API 키 없이 사용 가능** | **14 / 20개 소스 완전 무료·무키** | 0 (사전 키 발급 필수) | 보통 1~2개 유료 API 의존 |
 | **코어 내 LLM 여부** | **없음** — 순수 구조화 데이터, 토큰 소모 0 | 없음 | 특정 모델에 강하게 결합 |
 | **실패 투명성** | **10가지 명시적 상태** (`rate-limited`, `skipped-unconfigured`, `partial`…) — 가짜 `no-results` 없음 | 빈 배열 `[]` 반환 또는 중단 | 누락을 숨기거나 환각 발생 |
 | **Edge / Serverless 지원** | **`panseek/core`는 `node:*` 임포트 0개** (Workers / Vercel Edge 지원) | Node 전용 | 서버/Python 의존성이 무거움 |
@@ -119,11 +119,11 @@ const report = await search(
 
 ---
 
-## 14개 내장 소스
+## 20개 내장 소스
 
-짧은 별칭(`hn`, `gh`, `yt`, `pod`, `pm`, `news`, `dev`, `bsky`, `twitter`, `tt`, `xhs`)을 어디서나 사용할 수 있습니다. 미설정된 Tier 1/2 소스는 항상 `skipped-unconfigured`를 보고하며 절대 `no-results`로 위장하지 않습니다.
+짧은 별칭(`hn`, `gh`, `yt`, `pod`, `pm`, `news`, `dev`, `bsky`, `twitter`, `tt`, `xhs`, `st`, `v2`, `jj`, `bili`, `th`, `ig`)을 어디서나 사용할 수 있습니다. 미설정된 Tier 1/2 소스는 항상 `skipped-unconfigured`를 보고하며 절대 `no-results`로 위장하지 않습니다.
 
-### Tier 0 — API 키 불필요 (10개 소스, 즉시 사용 가능)
+### Tier 0 — API 키 불필요 (14개 소스, 즉시 사용 가능)
 
 | 소스 | 별칭 | 검색 방식 | 선택 업그레이드 / 의존성 |
 |---|---|---|---|
@@ -137,8 +137,12 @@ const report = await search(
 | `devto` | `dev` | Forem 공개 API 아티클 및 댓글 | 없음 |
 | `youtube` | `yt` | `yt-dlp` 영상 검색 + VTT 자막 추출 | `yt-dlp` 바이너리 |
 | `podcasts` | `pod` | `yt-dlp` 장편 팟캐스트 검색 + 타임스탬프 VTT 하이라이트 | `yt-dlp` 바이너리 |
+| `stocktwits` | `st` | 공개 심볼 스트림 + 심볼 검색 (금융 주제 게이트, Bullish/Bearish 감정 집계) | 없음 |
+| `v2ex` | `v2` | SOV2EX 전체 텍스트 검색 + V2EX 답글 보강 | 없음 |
+| `juejin` | `jj` | Juejin 공개 검색 + 댓글 API (참여도 혼합 점수 순) | 없음 |
+| `bilibili` | `bili` | Bilibili 공개 영상 검색 + 답글 API (`pubdate` 기간 지정) | 없음 |
 
-### Tier 1 & Tier 2 — 무료 계정 / 선택 인증 · 로컬 서비스 (4개 소스)
+### Tier 1 & Tier 2 — 무료 계정 / 선택 인증 · 로컬 서비스 (6개 소스)
 
 | 소스 | Tier | 별칭 | 필요 조건 (하나 이상 충족) |
 |---|---|---|---|
@@ -146,6 +150,8 @@ const report = await search(
 | `x` | 2 | `twitter` | `X_BEARER_TOKEN` → `XAI_API_KEY` → `AUTH_TOKEN`+`CT0` → 명시적 브라우저 쿠키 동의 (`PANSEEK_BROWSER_CONSENT=true` + `PANSEEK_FROM_BROWSER=<browser>`, macOS/Linux) |
 | `tiktok` | 2 | `tt` | `SCRAPECREATORS_API_KEY`, 또는 무키 폴백 (`site:tiktok.com` + `yt-dlp`) |
 | `xiaohongshu` | 2 | `xhs` | 로컬 `xiaohongshu-mcp` 서비스 (`http://localhost:18060`, 선택 `XIAOHONGSHU_API_BASE`) |
+| `threads` | 2 | `th` | `SCRAPECREATORS_API_KEY` 또는 `THREADS_ACCESS_TOKEN` (공식 Graph `keyword_search`) |
+| `instagram` | 2 | `ig`, `reels` | `SCRAPECREATORS_API_KEY`, 또는 무키 폴백 (`site:instagram.com` + `yt-dlp`) |
 
 ---
 

@@ -3,18 +3,18 @@
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="./assets/banner-dark.svg" />
   <source media="(prefers-color-scheme: light)" srcset="./assets/banner-light.svg" />
-  <img alt="panseek — Search 14 platforms in one call" src="./assets/banner-light.svg" width="100%" />
+  <img alt="panseek — Search 20 platforms in one call" src="./assets/banner-light.svg" width="100%" />
 </picture>
 
 <br />
 
 **One command to search HN, Reddit, GitHub, arXiv, YouTube, Podcasts, News, Polymarket, Dev.to, Bluesky, X, TikTok & Xiaohongshu.**  
-*10 sources with zero API keys · Zero LLM · Honest per-source statuses · Node & Edge TypeScript SDK*
+*14 sources with zero API keys · Zero LLM · Honest per-source statuses · Node & Edge TypeScript SDK*
 
 <p>
   <a href="./LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-10B981?style=flat-square" /></a>
   <img alt="Node 20+" src="https://img.shields.io/badge/node-20%2B-339933?style=flat-square" />
-  <img alt="10 Keyless Sources" src="https://img.shields.io/badge/keyless%20sources-10%20%2F%2014-0284C7?style=flat-square" />
+  <img alt="14 Keyless Sources" src="https://img.shields.io/badge/keyless%20sources-14%20%2F%2020-0284C7?style=flat-square" />
   <img alt="Zero LLM & Telemetry" src="https://img.shields.io/badge/LLM%20%2F%20telemetry-zero-0F172A?style=flat-square" />
   <img alt="Edge-Safe Core" src="https://img.shields.io/badge/panseek%2Fcore-edge--safe-6366F1?style=flat-square" />
 </p>
@@ -27,7 +27,7 @@
   <a href="#quick-start">Quick Start</a> ·
   <a href="#why-panseek">Why panseek?</a> ·
   <a href="#use-cases">For AI Agents &amp; SDK</a> ·
-  <a href="#14-built-in-sources">14 Sources</a> ·
+  <a href="#20-built-in-sources">20 Sources</a> ·
   <a href="#write-a-plugin-in-10-lines">Plugins</a> ·
   <a href="#reference">Reference</a>
 </p>
@@ -42,7 +42,7 @@
 
 ## Quick Start
 
-Zero install, zero API keys required for 10 sources:
+Zero install, zero API keys required for 14 sources:
 
 ```bash
 npx panseek "local llm"
@@ -51,7 +51,7 @@ npx panseek "local llm"
 See what is ready on your machine right now:
 
 ```bash
-panseek sources   # list all 14 sources, tiers, and missing requirements
+panseek sources   # list all 20 sources, tiers, and missing requirements
 panseek doctor    # verify binaries, local services, plugins, and config (never prints secrets)
 panseek setup     # opt-in interactive wizard for Tier 1/2 credentials (TTY only)
 ```
@@ -64,7 +64,7 @@ Most multi-source search tools either lock you behind 5 paid API keys, bake an o
 
 | Capability | **panseek** | Paid Search Wrappers | LLM Research Agents |
 |---|---|---|---|
-| **Out-of-the-box keyless sources** | **10 / 14 free, zero keys** | 0 (keys required upfront) | Usually 1–2 paid APIs |
+| **Out-of-the-box keyless sources** | **14 / 20 free, zero keys** | 0 (keys required upfront) | Usually 1–2 paid APIs |
 | **LLM in the core** | **None** — pure structured data, zero token burn | None | Coupled to specific models |
 | **Failure honesty** | **10 explicit states** (`rate-limited`, `skipped-unconfigured`, `partial`…) — never fakes `no-results` | Often returns `[]` or throws | Hallucinates or hides gaps |
 | **Edge & Serverless support** | **`panseek/core` has zero `node:*` imports** (Workers / Vercel Edge) | Node-only | Server/Python heavy |
@@ -119,11 +119,11 @@ const report = await search(
 
 ---
 
-## 14 Built-in Sources
+## 20 Built-in Sources
 
-Aliases work everywhere (`hn`, `gh`, `yt`, `pod`, `pm`, `news`, `dev`, `bsky`, `twitter`, `tt`, `xhs`). Unconfigured Tier 1/2 sources always report `skipped-unconfigured` — never a fake `no-results`.
+Aliases work everywhere (`hn`, `gh`, `yt`, `pod`, `pm`, `news`, `dev`, `bsky`, `twitter`, `tt`, `xhs`, `st`, `v2`, `jj`, `bili`, `th`, `ig`). Unconfigured Tier 1/2 sources always report `skipped-unconfigured` — never a fake `no-results`.
 
-### Tier 0 — Keyless (10 sources, ready out of the box)
+### Tier 0 — Keyless (14 sources, ready out of the box)
 
 | Source | Alias | How it searches | Optional upgrade / dependency |
 |---|---|---|---|
@@ -137,8 +137,12 @@ Aliases work everywhere (`hn`, `gh`, `yt`, `pod`, `pm`, `news`, `dev`, `bsky`, `
 | `devto` | `dev` | Forem public API articles & top comments | None |
 | `youtube` | `yt` | `yt-dlp` video search + VTT captions | `yt-dlp` binary |
 | `podcasts` | `pod` | `yt-dlp` long-form podcast search + timestamped VTT highlights | `yt-dlp` binary |
+| `stocktwits` | `st` | Public symbol stream + symbol search (financial-topic gate, Bullish/Bearish sentiment aggregate) | None |
+| `v2ex` | `v2` | SOV2EX full-text search + V2EX replies enrichment | None |
+| `juejin` | `jj` | Juejin public search + comment APIs (engagement-mix ranking) | None |
+| `bilibili` | `bili` | Bilibili public video search + reply API (`pubdate` window bounds) | None |
 
-### Tier 1 & Tier 2 — Free Account / Optional Credentials (4 sources)
+### Tier 1 & Tier 2 — Free Account / Optional Credentials (6 sources)
 
 | Source | Tier | Alias | Requirements (any one path) |
 |---|---|---|---|
@@ -146,6 +150,8 @@ Aliases work everywhere (`hn`, `gh`, `yt`, `pod`, `pm`, `news`, `dev`, `bsky`, `
 | `x` | 2 | `twitter` | `X_BEARER_TOKEN` → `XAI_API_KEY` → `AUTH_TOKEN`+`CT0` → explicit browser consent (`PANSEEK_BROWSER_CONSENT=true` + `PANSEEK_FROM_BROWSER=<browser>`, macOS/Linux) |
 | `tiktok` | 2 | `tt` | `SCRAPECREATORS_API_KEY`, or keyless fallback (`site:tiktok.com` + `yt-dlp`) |
 | `xiaohongshu` | 2 | `xhs` | Local `xiaohongshu-mcp` service (`http://localhost:18060`, optional `XIAOHONGSHU_API_BASE`) |
+| `threads` | 2 | `th` | `SCRAPECREATORS_API_KEY` or `THREADS_ACCESS_TOKEN` (official Graph `keyword_search`) |
+| `instagram` | 2 | `ig`, `reels` | `SCRAPECREATORS_API_KEY`, or keyless fallback (`site:instagram.com` + `yt-dlp`) |
 
 ---
 

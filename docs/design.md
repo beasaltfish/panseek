@@ -19,7 +19,7 @@ panseek is an open-source TypeScript library and CLI that searches many platform
 - Pluggable adapter interface + registry (no central if-chain to edit when adding a source).
 - Unified `ResultItem` schema; per-source raw metadata preserved.
 - CLI + library API; JSON / NDJSON / table / Markdown output.
-- All agreed v1 sources implemented: web, reddit, x, youtube, tiktok, xiaohongshu, github, arxiv, hackernews, bluesky, polymarket, news_rss, devto, podcasts.
+- All agreed v1 sources implemented: web, reddit, x, youtube, tiktok, xiaohongshu, github, arxiv, hackernews, bluesky, polymarket, news_rss, devto, podcasts, stocktwits, v2ex, juejin, bilibili, threads, instagram.
 - English docs, contribution guide, `panseek adapter new <name>` scaffolding.
 
 ## Non-goals (v1)
@@ -258,10 +258,16 @@ Tier 0 = no credential; Tier 1 = free account credential; Tier 2 = paid key / co
 | devto | 0 | Forem public API articles/search + comments | none |
 | youtube | 0 | `yt-dlp` search + VTT captions; optional ScrapeCreators backfill below floor | `yt-dlp` binary; optional `SCRAPECREATORS_API_KEY` |
 | podcasts | 0 | `yt-dlp` YouTube long-duration search filters + VTT timestamped highlights | `yt-dlp` binary |
+| stocktwits | 0 | Public symbol stream + symbol search; financial-topic gate, Bullish/Bearish sentiment aggregate | none |
+| v2ex | 0 | SOV2EX public full-text search + V2EX replies enrichment | none |
+| juejin | 0 | Juejin public search + comment APIs (POST JSON), engagement-mix ranking | none |
+| bilibili | 0 | Bilibili public video search + reply API (`pubdate` window bounds) | none |
 | bluesky | 1 | AT Protocol login (`createSession`) + `searchPosts` | `BSKY_HANDLE`, `BSKY_APP_PASSWORD` |
 | x | 2 | Ordered backends: `X_BEARER_TOKEN` (X API v2) -> `XAI_API_KEY` -> cookie jar (`AUTH_TOKEN`+`CT0`, or browser-cookie consent with `PANSEEK_BROWSER_CONSENT=true` + `PANSEEK_FROM_BROWSER=<browser>`; macOS/Linux in v1) | any one of the above |
 | tiktok | 2 | ScrapeCreators keyword search + captions/comments; keyless best-effort fallback: web discovery (`site:tiktok.com`) + `yt-dlp` | `SCRAPECREATORS_API_KEY`; fallback needs `yt-dlp` |
 | xiaohongshu | 2 | Local xiaohongshu-mcp REST service (default `http://localhost:18060`) with the user's logged-in browser session | `XIAOHONGSHU_API_BASE` (optional), running service |
+| threads | 2 | ScrapeCreators keyword search and/or official Threads Graph `keyword_search`; merges duplicates preferring engagement counts | `SCRAPECREATORS_API_KEY` or `THREADS_ACCESS_TOKEN` |
+| instagram | 2 | ScrapeCreators Reels search; keyless fallback: web discovery (`site:instagram.com`) + `yt-dlp` metadata | `SCRAPECREATORS_API_KEY`; fallback needs `yt-dlp` |
 
 Notes:
 - Tier 1/2 sources (and Tier 0 sources missing a required binary like `yt-dlp`) report `skipped-unconfigured` with a detail naming the missing requirement paths (env var names / binary / service only), never a fake `no-results`.

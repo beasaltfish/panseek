@@ -3,18 +3,18 @@
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="./assets/banner-dark.svg" />
   <source media="(prefers-color-scheme: light)" srcset="./assets/banner-light.svg" />
-  <img alt="panseek — Busca en 14 plataformas con una sola llamada" src="./assets/banner-light.svg" width="100%" />
+  <img alt="panseek — Busca en 20 plataformas con una sola llamada" src="./assets/banner-light.svg" width="100%" />
 </picture>
 
 <br />
 
 **Un solo comando para buscar en HN, Reddit, GitHub, arXiv, YouTube, Podcasts, Noticias, Polymarket, Dev.to, Bluesky, X, TikTok y Xiaohongshu.**  
-*10 fuentes sin claves API · Cero LLM · Estados honestos por fuente · SDK TypeScript para Node y Edge*
+*14 fuentes sin claves API · Cero LLM · Estados honestos por fuente · SDK TypeScript para Node y Edge*
 
 <p>
   <a href="./LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-10B981?style=flat-square" /></a>
   <img alt="Node 20+" src="https://img.shields.io/badge/node-20%2B-339933?style=flat-square" />
-  <img alt="10 Keyless Sources" src="https://img.shields.io/badge/keyless%20sources-10%20%2F%2014-0284C7?style=flat-square" />
+  <img alt="14 Keyless Sources" src="https://img.shields.io/badge/keyless%20sources-14%20%2F%2020-0284C7?style=flat-square" />
   <img alt="Zero LLM and Telemetry" src="https://img.shields.io/badge/LLM%20%2F%20telemetry-zero-0F172A?style=flat-square" />
   <img alt="Edge-Safe Core" src="https://img.shields.io/badge/panseek%2Fcore-edge--safe-6366F1?style=flat-square" />
 </p>
@@ -27,7 +27,7 @@
   <a href="#inicio-rápido">Inicio rápido</a> ·
   <a href="#por-qué-panseek">Por qué panseek</a> ·
   <a href="#casos-de-uso">Agentes IA y SDK</a> ·
-  <a href="#14-fuentes-integradas">14 Fuentes</a> ·
+  <a href="#20-fuentes-integradas">20 Fuentes</a> ·
   <a href="#crea-un-plugin-en-10-líneas">Plugins</a> ·
   <a href="#referencia">Referencia</a>
 </p>
@@ -42,7 +42,7 @@
 
 ## Inicio rápido
 
-Sin instalación ni claves API necesarias para 10 fuentes listas para usar:
+Sin instalación ni claves API necesarias para 14 fuentes listas para usar:
 
 ```bash
 npx panseek "local llm"
@@ -51,7 +51,7 @@ npx panseek "local llm"
 Comprueba qué fuentes están listas en tu máquina ahora mismo:
 
 ```bash
-panseek sources   # lista las 14 fuentes, niveles y requisitos faltantes
+panseek sources   # lista las 20 fuentes, niveles y requisitos faltantes
 panseek doctor    # diagnostica binarios, servicios locales, plugins y configuración (nunca imprime secretos)
 panseek setup     # asistente interactivo opcional para credenciales Tier 1/2 (solo TTY)
 ```
@@ -64,7 +64,7 @@ La mayoría de las herramientas de búsqueda multifuente te exigen múltiples AP
 
 | Capacidad | **panseek** | Wrappers de APIs de pago | Agentes con LLM integrado |
 |---|---|---|---|
-| **Fuentes sin API key listas al instante** | **10 / 14 gratis y sin claves** | 0 (claves obligatorias) | Normalmente 1–2 APIs de pago |
+| **Fuentes sin API key listas al instante** | **14 / 20 gratis y sin claves** | 0 (claves obligatorias) | Normalmente 1–2 APIs de pago |
 | **LLM en el núcleo** | **Ninguno** — datos estructurados puros, cero gasto de tokens | Ninguno | Acoplado a modelos concretos |
 | **Honestidad ante fallos** | **10 estados explícitos** (`rate-limited`, `skipped-unconfigured`, `partial`…) — nunca finge `no-results` | Suele devolver `[]` o lanzar error | Oculta huecos o alucina |
 | **Soporte Edge y Serverless** | **`panseek/core` tiene cero imports `node:*`** (Workers / Vercel Edge) | Solo Node | Dependencias pesadas de servidor/Python |
@@ -119,11 +119,11 @@ const report = await search(
 
 ---
 
-## 14 fuentes integradas
+## 20 fuentes integradas
 
-Los alias funcionan en todas partes (`hn`, `gh`, `yt`, `pod`, `pm`, `news`, `dev`, `bsky`, `twitter`, `tt`, `xhs`). Las fuentes Tier 1/2 sin configurar siempre reportan `skipped-unconfigured` — nunca un falso `no-results`.
+Los alias funcionan en todas partes (`hn`, `gh`, `yt`, `pod`, `pm`, `news`, `dev`, `bsky`, `twitter`, `tt`, `xhs`, `st`, `v2`, `jj`, `bili`, `th`, `ig`). Las fuentes Tier 1/2 sin configurar siempre reportan `skipped-unconfigured` — nunca un falso `no-results`.
 
-### Tier 0 — Sin API key (10 fuentes listas para usar)
+### Tier 0 — Sin API key (14 fuentes listas para usar)
 
 | Fuente | Alias | Mecanismo de búsqueda | Mejora opcional / dependencia |
 |---|---|---|---|
@@ -137,8 +137,12 @@ Los alias funcionan en todas partes (`hn`, `gh`, `yt`, `pod`, `pm`, `news`, `dev
 | `devto` | `dev` | API pública de Forem (artículos y comentarios) | Ninguna |
 | `youtube` | `yt` | Búsqueda de videos con `yt-dlp` + subtítulos VTT | Binario `yt-dlp` |
 | `podcasts` | `pod` | Búsqueda de podcasts largos con `yt-dlp` + destacados VTT con marca de tiempo | Binario `yt-dlp` |
+| `stocktwits` | `st` | Stream público de símbolos + búsqueda de símbolos (filtro financiero, sentimiento Bullish/Bearish) | Ninguna |
+| `v2ex` | `v2` | Búsqueda full-text en SOV2EX + respuestas de V2EX | Ninguna |
+| `juejin` | `jj` | Búsqueda pública de Juejin + API de comentarios (ranking por engagement) | Ninguna |
+| `bilibili` | `bili` | Búsqueda pública de videos de Bilibili + API de respuestas (`pubdate` por ventana) | Ninguna |
 
-### Tier 1 y Tier 2 — Cuenta gratuita / Credenciales opcionales (4 fuentes)
+### Tier 1 y Tier 2 — Cuenta gratuita / Credenciales opcionales (6 fuentes)
 
 | Fuente | Tier | Alias | Requisitos (basta una vía) |
 |---|---|---|---|
@@ -146,6 +150,8 @@ Los alias funcionan en todas partes (`hn`, `gh`, `yt`, `pod`, `pm`, `news`, `dev
 | `x` | 2 | `twitter` | `X_BEARER_TOKEN` → `XAI_API_KEY` → `AUTH_TOKEN`+`CT0` → consentimiento explícito de cookies del navegador (`PANSEEK_BROWSER_CONSENT=true` + `PANSEEK_FROM_BROWSER=<browser>`, macOS/Linux) |
 | `tiktok` | 2 | `tt` | `SCRAPECREATORS_API_KEY`, o respaldo sin clave (`site:tiktok.com` + `yt-dlp`) |
 | `xiaohongshu` | 2 | `xhs` | Servicio local `xiaohongshu-mcp` (`http://localhost:18060`, `XIAOHONGSHU_API_BASE` opcional) |
+| `threads` | 2 | `th` | `SCRAPECREATORS_API_KEY` o `THREADS_ACCESS_TOKEN` (Graph oficial `keyword_search`) |
+| `instagram` | 2 | `ig`, `reels` | `SCRAPECREATORS_API_KEY`, o respaldo sin clave (`site:instagram.com` + `yt-dlp`) |
 
 ---
 

@@ -12,10 +12,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Dual ESM library entrypoints (Node >= 20):**
   - `panseek` — Node default entrypoint loading `~/.config/panseek/.env`, `~/.config/panseek/config.json`, external plugins, `PATH` binary probes, local service probes, and opt-in browser-cookie reading.
   - `panseek/core` — pure, Edge-safe entrypoint with zero `node:*` imports (enforced by boundary tests) and explicit dependency injection (`env`, `fetch`, `adapters`, `configLayers`, `appConfig`, `hasBinary`, `hasService`, `webSearch`).
-- **14 built-in v1 adapters across Tiers 0–2:**
-  - **Tier 0 (keyless):** `web`, `hackernews`, `reddit`, `github`, `arxiv`, `polymarket`, `news_rss`, `devto`, `youtube`, `podcasts`.
+- **20 built-in v1 adapters across Tiers 0–2:**
+  - **Tier 0 (keyless):** `web`, `hackernews`, `reddit`, `github`, `arxiv`, `polymarket`, `news_rss`, `devto`, `youtube`, `podcasts`, `stocktwits`, `v2ex`, `juejin`, `bilibili`.
   - **Tier 1 (free account):** `bluesky` (AT Protocol `createSession` + `searchPosts`).
-  - **Tier 2 (optional credential / local service):** `x` (bearer token, xAI API, or cookie jar), `tiktok` (ScrapeCreators with keyless web + `yt-dlp` fallback), `xiaohongshu` (local `xiaohongshu-mcp` REST service).
+  - **Tier 2 (optional credential / local service):** `x` (bearer token, xAI API, or cookie jar), `tiktok` (ScrapeCreators with keyless web + `yt-dlp` fallback), `xiaohongshu` (local `xiaohongshu-mcp` REST service), `threads` (ScrapeCreators and/or official Graph `keyword_search`), `instagram` (ScrapeCreators Reels with web discovery + `yt-dlp` fallback).
 - **Web search backends:** keyless ladder (Brave HTML for `site:reddit.com`, DuckDuckGo HTML, Startpage HTML, optional SearXNG JSON) plus paid backends (`Brave`, `Exa`, `Serper`, `Parallel`) selectable via `config.json` `webBackend`.
 - **CLI commands and output formats:**
   - Commands: `search` (default), `sources`, `doctor`, `setup`, `auth <source>`, and `adapter new <name>`.
