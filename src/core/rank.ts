@@ -107,7 +107,11 @@ function youtubeVideoId(url: URL): string | undefined {
   return undefined;
 }
 
+const GITHUB_NUMERIC_DETAIL_SECTIONS = new Set(["issues", "pull", "discussions"]);
+const GITHUB_UI_PARAMS = new Set(["tab"]);
+
 function canonicalizeGithubUrl(url: URL): string {
+  url.protocol = "https:";
   url.hostname = "github.com";
   const segments = pathSegments(url.pathname);
   const owner = segments[0];
@@ -118,7 +122,26 @@ function canonicalizeGithubUrl(url: URL): string {
   url.pathname = `/${segments
     .map((segment, index) => (index < 2 ? segment.toLowerCase() : segment))
     .join("/")}`;
-  url.search = "";
+
+  const isRepoRoot = segments.length === 2;
+  const section = segments[2]?.toLowerCase();
+  const itemNumber = segments[3];
+  const isDetailPage =
+    segments.length >= 4 &&
+    section !== undefined &&
+    GITHUB_NUMERIC_DETAIL_SECTIONS.has(section) &&
+    itemNumber !== undefined &&
+    /^\d+$/.test(itemNumber);
+
+  if (isRepoRoot || isDetailPage) {
+    url.search = "";
+  } else {
+    for (const key of [...url.searchParams.keys()]) {
+      if (GITHUB_UI_PARAMS.has(key.toLowerCase())) {
+        url.searchParams.delete(key);
+      }
+    }
+  }
   return url.toString();
 }
 

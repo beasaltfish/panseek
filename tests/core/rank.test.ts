@@ -38,6 +38,15 @@ describe("canonicalizeForGroup", () => {
     expect(canonicalizeForGroup("https://github.com/Facebook/React/issues/123?tab=comments")).toBe(
       "https://github.com/facebook/react/issues/123",
     );
+    expect(canonicalizeForGroup("http://www.github.com/Facebook/React")).toBe(
+      "https://github.com/facebook/react",
+    );
+    expect(canonicalizeForGroup("https://github.com/Facebook/React/issues?q=is%3Aopen&tab=x")).toBe(
+      "https://github.com/facebook/react/issues?q=is%3Aopen",
+    );
+    expect(canonicalizeForGroup("https://github.com/Facebook/React/commits?page=2")).toBe(
+      "https://github.com/facebook/react/commits?page=2",
+    );
     expect(canonicalizeForGroup("https://github.com/orgs/Acme")).toBe("https://github.com/orgs/Acme");
     expect(canonicalizeForGroup("not a url")).toBe("not a url");
   });

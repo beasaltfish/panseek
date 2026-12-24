@@ -56,20 +56,24 @@ export async function readTextCapped(
   const decoder = new TextDecoder();
   let totalBytes = 0;
   let text = "";
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) {
-      break;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) {
+        break;
+      }
+      totalBytes += value.byteLength;
+      if (totalBytes > maxBytes) {
+        await reader.cancel().catch(() => {});
+        throw new ResponseTooLargeError(maxBytes);
+      }
+      text += decoder.decode(value, { stream: true });
     }
-    totalBytes += value.byteLength;
-    if (totalBytes > maxBytes) {
-      await reader.cancel().catch(() => {});
-      throw new ResponseTooLargeError(maxBytes);
-    }
-    text += decoder.decode(value, { stream: true });
+    text += decoder.decode();
+    return text;
+  } finally {
+    reader.releaseLock();
   }
-  text += decoder.decode();
-  return text;
 }
 
 export async function readJsonCapped<T = unknown>(
