@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canonicalizeUrl, mergeAndRank } from "../../src/core/rank.js";
+import { canonicalizeForGroup, canonicalizeUrl, mergeAndRank } from "../../src/core/rank.js";
 import type { ResultItem } from "../../src/core/types.js";
 
 const item = (source: string, id: string, url: string, extra: Partial<ResultItem> = {}): ResultItem => ({
@@ -17,6 +17,29 @@ describe("canonicalizeUrl", () => {
       "https://example.com/Path?a=1&b=2",
     );
     expect(canonicalizeUrl("not a url")).toBe("not a url");
+  });
+});
+
+describe("canonicalizeForGroup", () => {
+  it("unifies YouTube video URL variants and leaves non-video URLs alone", () => {
+    const expected = "https://www.youtube.com/watch?v=abc123";
+    expect(canonicalizeForGroup("https://youtu.be/abc123")).toBe(expected);
+    expect(canonicalizeForGroup("https://www.youtube.com/watch?v=abc123&t=30")).toBe(expected);
+    expect(canonicalizeForGroup("https://www.youtube.com/shorts/abc123")).toBe(expected);
+    expect(canonicalizeForGroup("https://www.youtube.com/live/abc123?si=x")).toBe(expected);
+    expect(canonicalizeForGroup("https://www.youtube.com/embed/abc123")).toBe(expected);
+    expect(canonicalizeForGroup("https://www.youtube.com/@channel")).toBe("https://www.youtube.com/@channel");
+  });
+
+  it("normalizes GitHub owner/repo case and drops UI query params", () => {
+    expect(canonicalizeForGroup("https://github.com/Facebook/React?tab=readme-ov-file")).toBe(
+      "https://github.com/facebook/react",
+    );
+    expect(canonicalizeForGroup("https://github.com/Facebook/React/issues/123?tab=comments")).toBe(
+      "https://github.com/facebook/react/issues/123",
+    );
+    expect(canonicalizeForGroup("https://github.com/orgs/Acme")).toBe("https://github.com/orgs/Acme");
+    expect(canonicalizeForGroup("not a url")).toBe("not a url");
   });
 });
 
@@ -67,5 +90,14 @@ describe("mergeAndRank", () => {
       { web: 1, hackernews: 3 },
     );
     expect(out.map((i) => i.id)).toEqual(["h", "w"]);
+  });
+  it("merges platform-equivalent URLs while keeping the original item URL", () => {
+    const out = mergeAndRank({
+      web: [item("web", "w1", "https://youtu.be/abc123")],
+      youtube: [item("youtube", "yt1", "https://www.youtube.com/watch?v=abc123")],
+    });
+    expect(out).toHaveLength(1);
+    expect(out[0]?.url).toBe("https://youtu.be/abc123");
+    expect(out[0]?.alsoSeenIn).toEqual(["youtube"]);
   });
 });

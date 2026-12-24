@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { newsRssAdapter } from "../../src/adapters/news_rss/index.js";
+import { DEFAULT_MAX_BODY_BYTES } from "../../src/core/http.js";
 import type { SearchContext } from "../../src/core/types.js";
 
 const GOOGLE_RSS = `<?xml version="1.0" encoding="UTF-8"?>
@@ -457,5 +458,40 @@ describe("newsRssAdapter", () => {
 
     expect(res.status).toMatchObject({ state: "ok", itemCount: 3 });
     expect(res.items.map((item) => item.title)).toEqual(["G1", "B1", "G2"]);
+  });
+
+  it("maps an oversized feed response to an honest error status", async () => {
+    const oversized = () =>
+      ({
+        ok: true,
+        status: 200,
+        headers: new Headers({ "Content-Length": String(DEFAULT_MAX_BODY_BYTES + 1) }),
+        text: async () => "",
+      }) as unknown as Response;
+
+    const partial = await newsRssAdapter.search(
+      ctx(
+        route({
+          google: oversized,
+          bing: () => new Response(BING_RSS, { status: 200 }),
+        }),
+      ),
+    );
+    expect(partial.status.state).toBe("partial");
+    expect(partial.status.detail?.toLowerCase()).toContain("google");
+    expect(partial.status.detail).toContain("response too large");
+    expect(partial.items).toHaveLength(1);
+
+    const both = await newsRssAdapter.search(
+      ctx(
+        route({
+          google: oversized,
+          bing: oversized,
+        }),
+      ),
+    );
+    expect(both.status.state).toBe("error");
+    expect(both.items).toEqual([]);
+    expect(both.status.detail).toContain("response too large");
   });
 });

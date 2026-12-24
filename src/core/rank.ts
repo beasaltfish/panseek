@@ -2,6 +2,40 @@ import type { ResultItem } from "./types.js";
 
 const RRF_K = 60;
 const TRACKING_PARAMS = new Set(["fbclid", "gclid"]);
+const YOUTUBE_ID_RE = /^[A-Za-z0-9_-]+$/;
+const GITHUB_RESERVED_ROOTS = new Set([
+  "about",
+  "apps",
+  "codespaces",
+  "collections",
+  "contact",
+  "customer-stories",
+  "dashboard",
+  "enterprise",
+  "events",
+  "explore",
+  "features",
+  "issues",
+  "join",
+  "login",
+  "marketplace",
+  "new",
+  "notifications",
+  "organizations",
+  "orgs",
+  "pricing",
+  "pulls",
+  "search",
+  "security",
+  "settings",
+  "signup",
+  "sponsors",
+  "team",
+  "topics",
+  "trending",
+  "users",
+  "watching",
+]);
 
 function isTrackingParam(key: string): boolean {
   const lower = key.toLowerCase();
@@ -45,11 +79,80 @@ export function canonicalizeUrl(raw: string): string {
   return url.toString();
 }
 
+function cleanYoutubeId(raw: string | null | undefined): string | undefined {
+  const id = raw?.trim();
+  return id && YOUTUBE_ID_RE.test(id) ? id : undefined;
+}
+
+function pathSegments(pathname: string): string[] {
+  return pathname.split("/").filter((segment) => segment.length > 0);
+}
+
+function youtubeVideoId(url: URL): string | undefined {
+  const host = url.hostname.toLowerCase();
+  const segments = pathSegments(url.pathname);
+  if (host === "youtu.be") {
+    return cleanYoutubeId(segments[0]);
+  }
+  if (host !== "youtube.com" && !host.endsWith(".youtube.com")) {
+    return undefined;
+  }
+  const first = segments[0]?.toLowerCase();
+  if (first === "watch") {
+    return cleanYoutubeId(url.searchParams.get("v"));
+  }
+  if (first === "shorts" || first === "live" || first === "embed" || first === "v") {
+    return cleanYoutubeId(segments[1]);
+  }
+  return undefined;
+}
+
+function canonicalizeGithubUrl(url: URL): string {
+  url.hostname = "github.com";
+  const segments = pathSegments(url.pathname);
+  const owner = segments[0];
+  const repo = segments[1];
+  if (!owner || !repo || GITHUB_RESERVED_ROOTS.has(owner.toLowerCase())) {
+    return url.toString();
+  }
+  url.pathname = `/${segments
+    .map((segment, index) => (index < 2 ? segment.toLowerCase() : segment))
+    .join("/")}`;
+  url.search = "";
+  return url.toString();
+}
+
+/** URL key used only for cross-source grouping/dedupe; does not rewrite item.url. */
+export function canonicalizeForGroup(raw: string): string {
+  const canonical = canonicalizeUrl(raw);
+  let url: URL;
+  try {
+    url = new URL(canonical);
+  } catch {
+    return canonical;
+  }
+  if (url.protocol !== "http:" && url.protocol !== "https:") {
+    return canonical;
+  }
+
+  const videoId = youtubeVideoId(url);
+  if (videoId) {
+    return `https://www.youtube.com/watch?v=${videoId}`;
+  }
+
+  const host = url.hostname.toLowerCase();
+  if (host === "github.com" || host === "www.github.com") {
+    return canonicalizeGithubUrl(url);
+  }
+
+  return canonical;
+}
+
 function groupKeyFor(source: string, item: ResultItem): string {
   try {
     const parsed = new URL(item.url);
     if (parsed.protocol === "http:" || parsed.protocol === "https:") {
-      return canonicalizeUrl(item.url);
+      return canonicalizeForGroup(item.url);
     }
   } catch {
     // Fall through to source:id key for non-URLs.

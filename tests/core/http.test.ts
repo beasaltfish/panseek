@@ -1,5 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
-import { fetchWithRetry } from "../../src/core/http.js";
+import {
+  DEFAULT_MAX_BODY_BYTES,
+  ResponseTooLargeError,
+  fetchWithRetry,
+  readJsonCapped,
+  readTextCapped,
+} from "../../src/core/http.js";
 
 describe("fetchWithRetry", () => {
   it("retries once on HTTP 429, honors Retry-After seconds capped by maxDelayMs, and returns 200", async () => {
@@ -105,5 +111,60 @@ describe("fetchWithRetry", () => {
 
     await expect(promise).rejects.toThrow("cancelled in backoff");
     expect(fetchSleep).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("readTextCapped / readJsonCapped", () => {
+  it("decodes streamed text across chunk boundaries", async () => {
+    const bytes = new TextEncoder().encode("你好世界");
+    const stream = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(bytes.slice(0, 2));
+        controller.enqueue(bytes.slice(2, 7));
+        controller.enqueue(bytes.slice(7));
+        controller.close();
+      },
+    });
+    await expect(readTextCapped(new Response(stream), 100)).resolves.toBe("你好世界");
+  });
+
+  it("throws ResponseTooLargeError and cancels the stream once bytes exceed the limit", async () => {
+    const cancel = vi.fn();
+    const stream = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(new TextEncoder().encode("12345"));
+      },
+      cancel,
+    });
+    const err = await readTextCapped(new Response(stream), 4).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(ResponseTooLargeError);
+    expect((err as Error).message).toBe("response too large (> 4 bytes)");
+    expect(cancel).toHaveBeenCalledTimes(1);
+  });
+
+  it("rejects early from declared Content-Length and falls back to text() when body is absent", async () => {
+    const oversized = new Response("hi", {
+      status: 200,
+      headers: { "Content-Length": "100" },
+    });
+    await expect(readTextCapped(oversized, 10)).rejects.toThrow("response too large (> 10 bytes)");
+
+    const bodyless = {
+      headers: new Headers(),
+      body: null,
+      text: async () => "fallback",
+    } as unknown as Response;
+    await expect(readTextCapped(bodyless, 100)).resolves.toBe("fallback");
+  });
+
+  it("parses JSON under the cap and reports oversized or invalid JSON", async () => {
+    await expect(readJsonCapped<{ ok: boolean }>(new Response('{"ok":true}'), 100)).resolves.toEqual({
+      ok: true,
+    });
+    await expect(readJsonCapped(new Response('{"ok":true}'), 2)).rejects.toBeInstanceOf(
+      ResponseTooLargeError,
+    );
+    await expect(readJsonCapped(new Response("not json"), 100)).rejects.toBeInstanceOf(SyntaxError);
+    expect(DEFAULT_MAX_BODY_BYTES).toBe(5 * 1024 * 1024);
   });
 });

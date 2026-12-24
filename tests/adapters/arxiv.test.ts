@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { arxivAdapter } from "../../src/adapters/arxiv/index.js";
+import { DEFAULT_MAX_BODY_BYTES } from "../../src/core/http.js";
 import type { SearchContext } from "../../src/core/types.js";
 
 const SAMPLE_ATOM = `<?xml version="1.0" encoding="UTF-8"?>
@@ -325,5 +326,18 @@ describe("arxivAdapter", () => {
     expect(res.items).toEqual([]);
     expect(res.status.state).toBe("unreachable");
     expect(res.status.detail).toContain("stream closed");
+  });
+
+  it("returns error when response exceeds the body size cap", async () => {
+    const oversized = {
+      ok: true,
+      status: 200,
+      headers: new Headers({ "Content-Length": String(DEFAULT_MAX_BODY_BYTES + 1) }),
+      text: async () => "",
+    } as unknown as Response;
+    const res = await arxivAdapter.search(ctx((async () => oversized) as typeof fetch));
+    expect(res.items).toEqual([]);
+    expect(res.status.state).toBe("error");
+    expect(res.status.detail).toContain("response too large");
   });
 });

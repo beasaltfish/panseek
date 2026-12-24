@@ -29,4 +29,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Explicit opt-in browser-cookie consent guard for X (`PANSEEK_BROWSER_CONSENT=true` + `PANSEEK_FROM_BROWSER=<browser>`), read in-memory only and never written to disk or logs.
 - **Core runtime & testing:**
   - Shared UTC time window filtering, `fetchWithRetry` HTTP helper, concurrency/budget runner, normalization, ranking, and pacing helpers.
+  - Capped response readers (`readTextCapped` / `readJsonCapped`, default 5 MiB limit); `news_rss` and `arxiv` report oversized responses as `error` instead of reading unbounded bodies.
+  - Platform-aware grouping keys (`canonicalizeForGroup`) unify YouTube video URL variants and GitHub owner/repo case/UI query params without rewriting `item.url`.
   - Fixture-based Vitest test suite including adapter contract tests and runtime boundary enforcement, plus opt-in live smoke tests (`tests/live/`).

@@ -10,6 +10,75 @@ const DEFAULT_RETRIES = 1;
 const DEFAULT_BASE_DELAY_MS = 300;
 const DEFAULT_MAX_DELAY_MS = 5_000;
 const RETRY_AFTER_SECONDS_RE = /^\d+$/;
+const CONTENT_LENGTH_RE = /^\d+$/;
+
+export const DEFAULT_MAX_BODY_BYTES = 5 * 1024 * 1024;
+
+export class ResponseTooLargeError extends Error {
+  readonly maxBytes: number;
+
+  constructor(maxBytes: number) {
+    super(`response too large (> ${maxBytes} bytes)`);
+    this.name = "ResponseTooLargeError";
+    this.maxBytes = maxBytes;
+  }
+}
+
+function declaredContentLength(res: Response): number | undefined {
+  const raw = res.headers.get("Content-Length")?.trim();
+  if (!raw || !CONTENT_LENGTH_RE.test(raw)) {
+    return undefined;
+  }
+  const value = Number(raw);
+  return Number.isSafeInteger(value) ? value : undefined;
+}
+
+export async function readTextCapped(
+  res: Response,
+  maxBytes: number = DEFAULT_MAX_BODY_BYTES,
+): Promise<string> {
+  const contentLength = declaredContentLength(res);
+  if (contentLength !== undefined && contentLength > maxBytes) {
+    await res.body?.cancel().catch(() => {});
+    throw new ResponseTooLargeError(maxBytes);
+  }
+
+  const body = res.body;
+  if (!body) {
+    const text = await res.text();
+    if (new TextEncoder().encode(text).byteLength > maxBytes) {
+      throw new ResponseTooLargeError(maxBytes);
+    }
+    return text;
+  }
+
+  const reader = body.getReader();
+  const decoder = new TextDecoder();
+  let totalBytes = 0;
+  let text = "";
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) {
+      break;
+    }
+    totalBytes += value.byteLength;
+    if (totalBytes > maxBytes) {
+      await reader.cancel().catch(() => {});
+      throw new ResponseTooLargeError(maxBytes);
+    }
+    text += decoder.decode(value, { stream: true });
+  }
+  text += decoder.decode();
+  return text;
+}
+
+export async function readJsonCapped<T = unknown>(
+  res: Response,
+  maxBytes: number = DEFAULT_MAX_BODY_BYTES,
+): Promise<T> {
+  const text = await readTextCapped(res, maxBytes);
+  return JSON.parse(text) as T;
+}
 
 function createAbortError(signal?: AbortSignal): Error {
   if (signal?.reason instanceof Error) {

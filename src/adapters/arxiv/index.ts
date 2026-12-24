@@ -1,5 +1,5 @@
 import { type CheerioAPI, load } from "cheerio/slim";
-import { fetchWithRetry } from "../../core/http.js";
+import { ResponseTooLargeError, fetchWithRetry, readTextCapped } from "../../core/http.js";
 import type { Adapter, ResultItem, SearchContext, SourceStatus } from "../../core/types.js";
 import { isInWindow } from "../../core/window.js";
 
@@ -114,8 +114,14 @@ async function fetchArxivFeed(
 
   let body: string;
   try {
-    body = await res.text();
+    body = await readTextCapped(res);
   } catch (err) {
+    if (err instanceof ResponseTooLargeError) {
+      return {
+        ok: false,
+        status: { source: "arxiv", state: "error", attempted: true, detail: err.message },
+      };
+    }
     if (ctx.signal.aborted || isAbortError(err)) {
       return {
         ok: false,

@@ -1,5 +1,5 @@
 import { type CheerioAPI, load } from "cheerio/slim";
-import { fetchWithRetry } from "../../core/http.js";
+import { ResponseTooLargeError, fetchWithRetry, readTextCapped } from "../../core/http.js";
 import { canonicalizeUrl } from "../../core/rank.js";
 import type { Adapter, ResultItem, SearchContext, SourceState } from "../../core/types.js";
 import { isInWindow } from "../../core/window.js";
@@ -106,8 +106,11 @@ async function fetchRssFeed(feedName: FeedName, url: URL, ctx: SearchContext): P
 
   let xml: string;
   try {
-    xml = await res.text();
+    xml = await readTextCapped(res);
   } catch (err) {
+    if (err instanceof ResponseTooLargeError) {
+      return { ok: false, feed: feedName, state: "error", detail: `${feedName}: ${err.message}` };
+    }
     if (ctx.signal.aborted || isAbortError(err)) {
       return { ok: false, feed: feedName, state: "timeout", detail: `${feedName}: aborted` };
     }
