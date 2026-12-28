@@ -339,6 +339,16 @@ function dedupeNewsItems(rows: ParsedNewsItem[], limit: number): ParsedNewsItem[
   return out.slice(0, limit);
 }
 
+function resolveBingLocale(query: string): { mkt: string; setlang: string } {
+  if (/[\u3040-\u30FF]/.test(query)) {
+    return { mkt: "ja-JP", setlang: "ja" };
+  }
+  if (/\p{Script=Han}/u.test(query)) {
+    return { mkt: "zh-CN", setlang: "zh-Hans" };
+  }
+  return { mkt: "en-US", setlang: "en" };
+}
+
 function resolveBothFailedState(
   google: Extract<FeedOutcome, { ok: false }>,
   bing: Extract<FeedOutcome, { ok: false }>,
@@ -371,9 +381,12 @@ export const newsRssAdapter: Adapter = {
     googleUrl.searchParams.set("gl", "US");
     googleUrl.searchParams.set("ceid", "US:en");
 
+    const bingLocale = resolveBingLocale(ctx.query);
     const bingUrl = new URL(BING_NEWS_RSS_URL);
     bingUrl.searchParams.set("q", ctx.query);
     bingUrl.searchParams.set("format", "rss");
+    bingUrl.searchParams.set("mkt", bingLocale.mkt);
+    bingUrl.searchParams.set("setlang", bingLocale.setlang);
 
     const [google, bing] = await Promise.all([
       fetchRssFeed("google", googleUrl, ctx),

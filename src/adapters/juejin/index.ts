@@ -1,6 +1,7 @@
 import { load } from "cheerio/slim";
 import { redact } from "../../core/config.js";
 import { ResponseTooLargeError, fetchWithRetry, readJsonCapped } from "../../core/http.js";
+import { rankByRelevanceAndEngagement } from "../../core/rank.js";
 import type { Adapter, ResultItem, SearchContext, SourceState, SourceStatus } from "../../core/types.js";
 import { isInWindow } from "../../core/window.js";
 
@@ -46,6 +47,17 @@ function nonEmptyString(value: unknown): string | undefined {
   if (typeof value === "string") {
     const trimmed = value.trim();
     return trimmed ? trimmed : undefined;
+  }
+  return undefined;
+}
+
+function idString(value: unknown): string | undefined {
+  const str = nonEmptyString(value);
+  if (str !== undefined) {
+    return str;
+  }
+  if (typeof value === "number" && Number.isFinite(value)) {
+    return String(value);
   }
   return undefined;
 }
@@ -178,11 +190,7 @@ function mapArticle(resultModel: Record<string, unknown>, ctx: SearchContext): J
   if (!info) {
     return undefined;
   }
-  const idNumber = numericValue(resultModel.article_id);
-  const id =
-    idNumber !== undefined
-      ? String(idNumber)
-      : (nonEmptyString(resultModel.article_id) ?? nonEmptyString(info.article_id));
+  const id = idString(resultModel.article_id) ?? idString(info.article_id);
   if (!id) {
     return undefined;
   }
@@ -201,8 +209,7 @@ function mapArticle(resultModel: Record<string, unknown>, ctx: SearchContext): J
 
   const author = isRecord(resultModel.author_user_info) ? resultModel.author_user_info : undefined;
   const authorName = nonEmptyString(author?.user_name);
-  const authorIdNumber = numericValue(author?.user_id);
-  const authorId = authorIdNumber !== undefined ? String(authorIdNumber) : nonEmptyString(author?.user_id);
+  const authorId = idString(author?.user_id);
 
   const tags: string[] = [];
   if (Array.isArray(resultModel.tags)) {
@@ -296,8 +303,8 @@ async function fetchTopComments(
     if ((numericValue(info.bot_id) ?? 0) !== 0) {
       continue;
     }
-    const commentUserId = numericValue(info.user_id) ?? numericValue(user.user_id);
-    if (authorId && commentUserId !== undefined && String(commentUserId) === authorId) {
+    const commentUserId = idString(info.user_id) ?? idString(user.user_id);
+    if (authorId && commentUserId !== undefined && commentUserId === authorId) {
       continue;
     }
     const text = cleanText(info.comment_content);
@@ -410,12 +417,11 @@ export const juejinAdapter: Adapter = {
       cursor = String(outcome.data.cursor);
     }
 
-    const rows = [...byId.values()].sort((a, b) => {
-      if (b.score !== a.score) {
-        return b.score - a.score;
-      }
-      return a.item.id.localeCompare(b.item.id);
-    });
+    const rows = rankByRelevanceAndEngagement(
+      [...byId.values()],
+      (row) => row.score,
+      (row) => row.item.id,
+    );
     const items = rows.slice(0, ctx.limit).map((row) => row.item);
 
     if (ctx.depth !== "quick" && !ctx.signal.aborted && items.length > 0) {

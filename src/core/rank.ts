@@ -1,6 +1,9 @@
 import type { ResultItem } from "./types.js";
 
 const RRF_K = 60;
+const RELEVANCE_RRF_K = 20;
+const RELEVANCE_RRF_WEIGHT = 0.65;
+const ENGAGEMENT_RRF_WEIGHT = 0.35;
 const TRACKING_PARAMS = new Set(["fbclid", "gclid"]);
 const YOUTUBE_ID_RE = /^[A-Za-z0-9_-]+$/;
 const GITHUB_RESERVED_ROOTS = new Set([
@@ -305,4 +308,56 @@ export function mergeAndRank(
     }
     return entry.item;
   });
+}
+
+/**
+ * Blend platform relevance order (1-based insertion order) with engagement rank
+ * using relevance-weighted RRF so nearby viral items can get a boost without
+ * letting far-down off-topic hits jump to #1.
+ */
+export function rankByRelevanceAndEngagement<T>(
+  rows: readonly T[],
+  getEngagement: (row: T) => number,
+  getId: (row: T) => string,
+): T[] {
+  const indexed = rows.map((row, index) => ({
+    row,
+    relRank: index + 1,
+    engagement: getEngagement(row),
+    id: getId(row),
+  }));
+
+  const byEngagement = [...indexed].sort((a, b) => {
+    if (b.engagement !== a.engagement) {
+      return b.engagement - a.engagement;
+    }
+    return a.relRank - b.relRank;
+  });
+
+  const engRankByRel = new Map<number, number>();
+  for (let i = 0; i < byEngagement.length; i += 1) {
+    const entry = byEngagement[i];
+    if (entry) {
+      engRankByRel.set(entry.relRank, i + 1);
+    }
+  }
+
+  return indexed
+    .map((entry) => {
+      const engRank = engRankByRel.get(entry.relRank) ?? entry.relRank;
+      const combinedScore =
+        RELEVANCE_RRF_WEIGHT / (RELEVANCE_RRF_K + entry.relRank) +
+        ENGAGEMENT_RRF_WEIGHT / (RELEVANCE_RRF_K + engRank);
+      return { ...entry, combinedScore };
+    })
+    .sort((a, b) => {
+      if (b.combinedScore !== a.combinedScore) {
+        return b.combinedScore - a.combinedScore;
+      }
+      if (a.relRank !== b.relRank) {
+        return a.relRank - b.relRank;
+      }
+      return a.id.localeCompare(b.id);
+    })
+    .map((entry) => entry.row);
 }

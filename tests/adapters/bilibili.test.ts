@@ -57,7 +57,7 @@ describe("bilibiliAdapter", () => {
     expect(bilibiliAdapter.requirements).toEqual({});
   });
 
-  it("searches with epoch window bounds, cleans titles, maps fields, and sorts by engagement", async () => {
+  it("searches with epoch window bounds, cleans titles, maps fields, and blends relevance with engagement", async () => {
     const urls: string[] = [];
     const res = await bilibiliAdapter.search(
       ctx(
@@ -100,8 +100,8 @@ describe("bilibiliAdapter", () => {
     expect(searchUrl.searchParams.get("pubdate_end")).toBe(String(Date.parse("2026-12-22T23:59:59Z") / 1000));
 
     expect(res.status).toMatchObject({ source: "bilibili", state: "ok", attempted: true, itemCount: 2 });
-    expect(res.items.map((item) => item.id)).toEqual(["BV1highVIEWS", "BV1abcDEF"]);
-    expect(res.items[1]).toEqual({
+    expect(res.items.map((item) => item.id)).toEqual(["BV1abcDEF", "BV1highVIEWS"]);
+    expect(res.items[0]).toEqual({
       source: "bilibili",
       id: "BV1abcDEF",
       url: "https://www.bilibili.com/video/BV1abcDEF",
@@ -112,6 +112,24 @@ describe("bilibiliAdapter", () => {
       engagement: { likes: 10, comments: 3, views: 100, raw: { favorites: 5, danmaku: 7 } },
       metadata: { bvid: "BV1abcDEF", aid: "12345", duration: "03:20", tid: "17", authorId: "88" },
     });
+  });
+
+  it("blends relevance rank with engagement so nearby items boost but far-down viral items do not jump to #1", async () => {
+    const rows = [
+      video({ bvid: "BV1rel1", aid: 1, like: 0, reply: 0, play: 0, favorite: 0 }),
+      video({ bvid: "BV1rel2", aid: 2, like: 100, reply: 20, play: 10000, favorite: 50 }),
+      video({ bvid: "BV1rel3", aid: 3, like: 10, reply: 2, play: 100, favorite: 5 }),
+      ...Array.from({ length: 26 }, (_, i) =>
+        video({ bvid: `BV1mid${i + 4}`, aid: i + 4, like: 1, reply: 0, play: 10, favorite: 0 }),
+      ),
+      video({ bvid: "BV1rel30", aid: 30, like: 5000, reply: 500, play: 1000000, favorite: 1000 }),
+    ];
+    const res = await bilibiliAdapter.search(
+      ctx((async () => jsonResponse(searchResponse(rows))) as typeof fetch, { depth: "quick", limit: 35 }),
+    );
+    const ids = res.items.map((item) => item.id);
+    expect(ids.indexOf("BV1rel2")).toBeLessThan(ids.indexOf("BV1rel1"));
+    expect(ids.indexOf("BV1rel1")).toBeLessThan(ids.indexOf("BV1rel30"));
   });
 
   it("paginates, stops at numPages, and reports partial on later-page failure", async () => {

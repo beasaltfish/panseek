@@ -122,8 +122,8 @@ describe("githubAdapter", () => {
     if (repoCall) {
       const parsed = new URL(repoCall.url);
       expect(parsed.searchParams.get("q")).toBe("NVIDIA/garak & 'test' pushed:>=2026-11-21");
-      expect(parsed.searchParams.get("sort")).toBe("stars");
-      expect(parsed.searchParams.get("order")).toBe("desc");
+      expect(parsed.searchParams.get("sort")).toBeNull();
+      expect(parsed.searchParams.get("order")).toBeNull();
       expect(parsed.searchParams.get("per_page")).toBe("5");
       expect(repoCall.headers.get("accept")).toBe("application/vnd.github+json");
       expect(repoCall.headers.get("user-agent")).toBe("panseek");
@@ -134,8 +134,8 @@ describe("githubAdapter", () => {
     if (issueCall) {
       const parsed = new URL(issueCall.url);
       expect(parsed.searchParams.get("q")).toBe("NVIDIA/garak & 'test' created:>=2026-11-21");
-      expect(parsed.searchParams.get("sort")).toBe("comments");
-      expect(parsed.searchParams.get("order")).toBe("desc");
+      expect(parsed.searchParams.get("sort")).toBeNull();
+      expect(parsed.searchParams.get("order")).toBeNull();
       expect(parsed.searchParams.get("per_page")).toBe("5");
     }
 

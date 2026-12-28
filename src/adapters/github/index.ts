@@ -356,14 +356,10 @@ export const githubAdapter: Adapter = {
 
     const repoUrl = new URL(`${GITHUB_API_BASE}/search/repositories`);
     repoUrl.searchParams.set("q", `${ctx.query} pushed:>=${ctx.since}`);
-    repoUrl.searchParams.set("sort", "stars");
-    repoUrl.searchParams.set("order", "desc");
     repoUrl.searchParams.set("per_page", String(ctx.limit));
 
     const issueUrl = new URL(`${GITHUB_API_BASE}/search/issues`);
     issueUrl.searchParams.set("q", `${ctx.query} created:>=${ctx.since}`);
-    issueUrl.searchParams.set("sort", "comments");
-    issueUrl.searchParams.set("order", "desc");
     issueUrl.searchParams.set("per_page", String(ctx.limit));
 
     const [repoRes, issueRes] = await Promise.all([

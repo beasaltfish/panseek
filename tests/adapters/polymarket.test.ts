@@ -35,8 +35,8 @@ const sampleEvents = [
   },
   {
     id: "99",
-    slug: "array-encoded-market",
-    title: "Array encoded market",
+    slug: "ai-agents-array-encoded-market",
+    title: "Array encoded AI agents test market",
     createdAt: "2026-12-10T08:00:00Z",
     volume: 1500000,
     liquidity: 300000,
@@ -67,15 +67,31 @@ describe("polymarketAdapter", () => {
           urls.push(String(input));
           return new Response(JSON.stringify({ events: sampleEvents }));
         }) as typeof fetch,
-        { query: "AI & agents %20 test", limit: 2 },
+        { query: "AI & agents", limit: 2 },
       ),
     );
 
     expect(urls).toHaveLength(1);
+    expect(urls[0]).toContain("%26");
     const parsedUrl = new URL(urls[0] ?? "");
     expect(parsedUrl.origin + parsedUrl.pathname).toBe("https://gamma-api.polymarket.com/public-search");
-    expect(parsedUrl.searchParams.get("q")).toBe("AI & agents %20 test");
-    expect(parsedUrl.searchParams.get("limit_per_type")).toBe("2");
+    expect(parsedUrl.searchParams.get("q")).toBe("AI & agents");
+    expect(parsedUrl.searchParams.get("limit_per_type")).toBe("10");
+
+    const encodedUrls: string[] = [];
+    await polymarketAdapter.search(
+      ctx(
+        (async (input: string | URL | Request) => {
+          encodedUrls.push(String(input));
+          return new Response(JSON.stringify({ events: [] }));
+        }) as typeof fetch,
+        { query: "AI & agents %20 test", limit: 2 },
+      ),
+    );
+    expect(encodedUrls).toHaveLength(1);
+    expect(encodedUrls[0]).toContain("%2520");
+    expect(encodedUrls[0]).toContain("%26");
+    expect(new URL(encodedUrls[0] ?? "").searchParams.get("q")).toBe("AI & agents %20 test");
 
     expect(res.status.state).toBe("ok");
     expect(res.status.itemCount).toBe(2);
@@ -102,7 +118,7 @@ describe("polymarketAdapter", () => {
     expect(res.items[1]).toMatchObject({
       source: "polymarket",
       id: "99",
-      url: "https://polymarket.com/event/array-encoded-market",
+      url: "https://polymarket.com/event/ai-agents-array-encoded-market",
       publishedAt: "2026-12-10T08:00:00Z",
       engagement: {
         score: 1500000,
@@ -121,8 +137,8 @@ describe("polymarketAdapter", () => {
     const events = [
       {
         id: 1,
-        slug: "first",
-        title: "First",
+        slug: "first-ai-agents",
+        title: "First AI agents market",
         updatedAt: "2026-12-12T00:00:00Z",
         volume: 500,
         markets: [
@@ -134,8 +150,8 @@ describe("polymarketAdapter", () => {
       },
       {
         id: 2,
-        slug: "second",
-        title: "Second",
+        slug: "second-ai-agents",
+        title: "Second AI agents market",
         updatedAt: "2026-12-12T00:00:00Z",
       },
     ];
@@ -208,5 +224,67 @@ describe("polymarketAdapter", () => {
       ),
     );
     expect(timeout.status.state).toBe("timeout");
+  });
+
+  it("filters out off-topic partial matches for 1-3 token queries", async () => {
+    const events = [
+      {
+        id: 1,
+        slug: "2026-taiwanese-local-elections",
+        title: "2026 Taiwanese Local Elections",
+        updatedAt: "2026-12-15T10:00:00Z",
+      },
+      {
+        id: 2,
+        slug: "russia-x-ukraine-local-ceasefire",
+        title: "Russia x Ukraine local ceasefire",
+        updatedAt: "2026-12-15T10:00:00Z",
+      },
+      {
+        id: 3,
+        slug: "local-llms-benchmark",
+        title: "Local LLMs benchmark",
+        updatedAt: "2026-12-15T10:00:00Z",
+      },
+    ];
+    const res = await polymarketAdapter.search(
+      ctx((async () => new Response(JSON.stringify({ events }))) as typeof fetch, { query: "local llm" }),
+    );
+    expect(res.items.map((item) => item.id)).toEqual(["3"]);
+  });
+
+  it("uses word-boundary matching for short tokens like 'ai'", async () => {
+    const events = [
+      { id: 1, slug: "taiwanese-election", title: "Taiwanese election", updatedAt: "2026-12-15T10:00:00Z" },
+      { id: 2, slug: "ukraine-peace", title: "Ukraine peace deal", updatedAt: "2026-12-15T10:00:00Z" },
+      { id: 3, slug: "will-ai-win", title: "Will AI win?", updatedAt: "2026-12-15T10:00:00Z" },
+    ];
+    const res = await polymarketAdapter.search(
+      ctx((async () => new Response(JSON.stringify({ events }))) as typeof fetch, { query: "ai" }),
+    );
+    expect(res.items.map((item) => item.id)).toEqual(["3"]);
+  });
+
+  it("uses a 60% token-match threshold for queries with 4 or more tokens", async () => {
+    const events = [
+      {
+        id: 1,
+        slug: "two-of-four",
+        title: "OpenAI GPT release event",
+        updatedAt: "2026-12-15T10:00:00Z",
+      },
+      {
+        id: 2,
+        slug: "three-of-four",
+        title: "OpenAI GPT benchmark release",
+        updatedAt: "2026-12-15T10:00:00Z",
+      },
+    ];
+    const res = await polymarketAdapter.search(
+      ctx((async () => new Response(JSON.stringify({ events }))) as typeof fetch, {
+        query: "OpenAI GPT coding benchmark",
+      }),
+    );
+    expect(res.items.map((item) => item.id)).toEqual(["2"]);
   });
 });

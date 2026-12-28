@@ -9,6 +9,9 @@ const BRACKET_NOISE_RE = /^\[[^\]]*\]$/;
 const PAREN_NOISE_RE = /^\([^)]*\)$/;
 const PREFERRED_LANGS = ["en", "en-US", "en-GB", "en-orig"];
 
+export const YTDLP_PRINT_TEMPLATE =
+  '{"meta":%(.{id,title,webpage_url,description,uploader,channel,upload_date,duration,view_count,like_count,comment_count}|null)j,"subtitles":{"en":%(subtitles.en|null)j,"en-US":%(subtitles.en-US|null)j,"en-GB":%(subtitles.en-GB|null)j,"en-orig":%(subtitles.en-orig|null)j},"automatic_captions":{"en":%(automatic_captions.en|null)j,"en-US":%(automatic_captions.en-US|null)j,"en-GB":%(automatic_captions.en-GB|null)j,"en-orig":%(automatic_captions.en-orig|null)j}}';
+
 export interface CaptionTrack {
   ext?: string;
   url?: string;
@@ -135,24 +138,28 @@ export function parseYtdlpJsonLines(stdout: string): { videos: YtdlpVideo[]; inv
     }
 
     const row = parsed as Record<string, unknown>;
-    const id = asNonEmptyString(row.id);
-    const title = asNonEmptyString(row.title);
+    const hasProjectedMeta =
+      row.meta !== undefined && row.meta !== null && typeof row.meta === "object" && !Array.isArray(row.meta);
+    const meta = hasProjectedMeta ? (row.meta as Record<string, unknown>) : row;
+
+    const id = asNonEmptyString(meta.id);
+    const title = asNonEmptyString(meta.title);
     if (!id || !title) {
       invalidLines += 1;
       continue;
     }
 
-    const webpageUrl = asNonEmptyString(row.webpage_url) ?? `https://www.youtube.com/watch?v=${id}`;
-    const description = asNonEmptyString(row.description);
-    const uploader = asNonEmptyString(row.uploader);
-    const channel = asNonEmptyString(row.channel);
-    const uploadDate = parseUploadDate(typeof row.upload_date === "string" ? row.upload_date : undefined);
-    const duration = asFiniteNumber(row.duration);
-    const viewCount = asFiniteNumber(row.view_count);
-    const likeCount = asFiniteNumber(row.like_count);
-    const commentCount = asFiniteNumber(row.comment_count);
-    const subtitles = normalizeCaptionMap(row.subtitles);
-    const automaticCaptions = normalizeCaptionMap(row.automatic_captions);
+    const webpageUrl = asNonEmptyString(meta.webpage_url) ?? `https://www.youtube.com/watch?v=${id}`;
+    const description = asNonEmptyString(meta.description);
+    const uploader = asNonEmptyString(meta.uploader);
+    const channel = asNonEmptyString(meta.channel);
+    const uploadDate = parseUploadDate(typeof meta.upload_date === "string" ? meta.upload_date : undefined);
+    const duration = asFiniteNumber(meta.duration);
+    const viewCount = asFiniteNumber(meta.view_count);
+    const likeCount = asFiniteNumber(meta.like_count);
+    const commentCount = asFiniteNumber(meta.comment_count);
+    const subtitles = normalizeCaptionMap(row.subtitles ?? meta.subtitles);
+    const automaticCaptions = normalizeCaptionMap(row.automatic_captions ?? meta.automatic_captions);
 
     videos.push({
       id,
@@ -369,7 +376,7 @@ export async function runYtdlpSearch(searchSpec: string, ctx: SearchContext): Pr
   try {
     res = await ctx.exec(
       "yt-dlp",
-      [searchSpec, "--dump-json", "--skip-download", "--no-warnings", "--ignore-errors"],
+      [searchSpec, "--print", YTDLP_PRINT_TEMPLATE, "--skip-download", "--no-warnings", "--ignore-errors"],
       { signal: ctx.signal },
     );
   } catch (err) {

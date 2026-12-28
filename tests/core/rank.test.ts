@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { canonicalizeForGroup, canonicalizeUrl, mergeAndRank } from "../../src/core/rank.js";
+import {
+  canonicalizeForGroup,
+  canonicalizeUrl,
+  mergeAndRank,
+  rankByRelevanceAndEngagement,
+} from "../../src/core/rank.js";
 import type { ResultItem } from "../../src/core/types.js";
 
 const item = (source: string, id: string, url: string, extra: Partial<ResultItem> = {}): ResultItem => ({
@@ -108,5 +113,60 @@ describe("mergeAndRank", () => {
     expect(out).toHaveLength(1);
     expect(out[0]?.url).toBe("https://youtu.be/abc123");
     expect(out[0]?.alsoSeenIn).toEqual(["youtube"]);
+  });
+});
+
+describe("rankByRelevanceAndEngagement", () => {
+  it("handles empty arrays", () => {
+    expect(
+      rankByRelevanceAndEngagement(
+        [] as Array<{ id: string; score: number }>,
+        (r) => r.score,
+        (r) => r.id,
+      ),
+    ).toEqual([]);
+  });
+
+  it("preserves relevance order when engagement is tied", () => {
+    const rows = [
+      { id: "c", score: 5 },
+      { id: "a", score: 5 },
+      { id: "b", score: 5 },
+    ];
+    const ranked = rankByRelevanceAndEngagement(
+      rows,
+      (r) => r.score,
+      (r) => r.id,
+    );
+    expect(ranked.map((r) => r.id)).toEqual(["c", "a", "b"]);
+  });
+
+  it("boosts a closely-ranked high-engagement item ahead of a low-engagement #1", () => {
+    const rows = [
+      { id: "rel-1", score: 0 },
+      { id: "rel-2", score: 100 },
+      { id: "rel-3", score: 10 },
+    ];
+    const ranked = rankByRelevanceAndEngagement(
+      rows,
+      (r) => r.score,
+      (r) => r.id,
+    );
+    expect(ranked.map((r) => r.id)).toEqual(["rel-2", "rel-1", "rel-3"]);
+  });
+
+  it("prevents a far-down viral item from jumping ahead of the #1 relevance item", () => {
+    const rows = [
+      { id: "rel-1", score: 0 },
+      ...Array.from({ length: 28 }, (_, i) => ({ id: `rel-${i + 2}`, score: 1 })),
+      { id: "rel-30", score: 100000 },
+    ];
+    const ranked = rankByRelevanceAndEngagement(
+      rows,
+      (r) => r.score,
+      (r) => r.id,
+    );
+    const ids = ranked.map((r) => r.id);
+    expect(ids.indexOf("rel-1")).toBeLessThan(ids.indexOf("rel-30"));
   });
 });

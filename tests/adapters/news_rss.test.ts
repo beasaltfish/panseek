@@ -96,6 +96,8 @@ describe("newsRssAdapter", () => {
     const bingUrl = new URL(urls.find((u) => u.includes("www.bing.com/news/search")) ?? "");
     expect(bingUrl.searchParams.get("q")).toBe("ai release & news");
     expect(bingUrl.searchParams.get("format")).toBe("rss");
+    expect(bingUrl.searchParams.get("mkt")).toBe("en-US");
+    expect(bingUrl.searchParams.get("setlang")).toBe("en");
 
     expect(res.status).toMatchObject({ source: "news_rss", state: "ok", attempted: true, itemCount: 2 });
     expect(res.items).toHaveLength(2);
@@ -493,5 +495,30 @@ describe("newsRssAdapter", () => {
     expect(both.status.state).toBe("error");
     expect(both.items).toEqual([]);
     expect(both.status.detail).toContain("response too large");
+  });
+
+  it("sets Bing News RSS locale params based on query script", async () => {
+    const cases: Array<[string, string, string]> = [
+      ["local llm", "en-US", "en"],
+      ["本地大模型", "zh-CN", "zh-Hans"],
+      ["ローカルLLM", "ja-JP", "ja"],
+    ];
+
+    for (const [query, expectedMkt, expectedLang] of cases) {
+      const urls: string[] = [];
+      const baseRouter = route({});
+      await newsRssAdapter.search(
+        ctx(
+          (async (input: string | URL, init?: RequestInit) => {
+            urls.push(String(input));
+            return baseRouter(input, init);
+          }) as typeof fetch,
+          { query },
+        ),
+      );
+      const bingUrl = new URL(urls.find((u) => u.includes("www.bing.com/news/search")) ?? "");
+      expect(bingUrl.searchParams.get("mkt")).toBe(expectedMkt);
+      expect(bingUrl.searchParams.get("setlang")).toBe(expectedLang);
+    }
   });
 });

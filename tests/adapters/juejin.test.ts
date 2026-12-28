@@ -50,7 +50,7 @@ const articleModel = (overrides: {
 });
 
 const searchPage = (
-  models: ReturnType<typeof articleModel>[],
+  models: Record<string, unknown>[],
   extra: { has_more?: boolean; cursor?: string } = {},
 ) => ({
   err_no: 0,
@@ -124,7 +124,7 @@ describe("juejinAdapter", () => {
     });
   });
 
-  it("ranks by engagement mix (views matter), paginates, and reports partial on later-page failure", async () => {
+  it("blends relevance with engagement mix, paginates, and reports partial on later-page failure", async () => {
     const cursors: string[] = [];
     const res = await juejinAdapter.search(
       ctx(
@@ -147,7 +147,7 @@ describe("juejinAdapter", () => {
       ),
     );
     expect(cursors).toEqual(["0", "next"]);
-    expect(res.items.map((item) => item.id)).toEqual(["b", "a", "c"]);
+    expect(res.items.map((item) => item.id)).toEqual(["a", "b", "c"]);
 
     let calls = 0;
     const partial = await juejinAdapter.search(
@@ -219,6 +219,90 @@ describe("juejinAdapter", () => {
       ),
     );
     expect(quickCalls.some((u) => u.includes("comment/list"))).toBe(false);
+  });
+
+  it("preserves 19-digit Snowflake string IDs verbatim without Number precision loss", async () => {
+    const articleId = "7718754917672108347";
+    const authorId = "1234567890123456789";
+    const commentBodies: unknown[] = [];
+    const res = await juejinAdapter.search(
+      ctx((async (input: string | URL, init?: RequestInit) => {
+        const u = String(input);
+        if (u.includes("/interact_api/v1/comment/list")) {
+          commentBodies.push(JSON.parse(String(init?.body)));
+          return jsonResponse({
+            err_no: 0,
+            data: [
+              {
+                comment_info: {
+                  comment_content: "Self comment with 19-digit ID",
+                  user_id: authorId,
+                  digg_count: 99,
+                  bot_id: 0,
+                },
+                user_info: { user_id: authorId, user_name: "作者" },
+              },
+              {
+                comment_info: {
+                  comment_content: "Other user comment",
+                  user_id: "1234567890123456788",
+                  digg_count: 10,
+                  bot_id: 0,
+                },
+                user_info: { user_id: "1234567890123456788", user_name: "reader" },
+              },
+            ],
+          });
+        }
+        return jsonResponse(
+          searchPage([
+            {
+              article_id: articleId,
+              article_info: {
+                article_id: articleId,
+                title: "Snowflake ID test",
+                brief_content: "brief",
+                ctime: IN_WINDOW,
+                digg_count: 5,
+                comment_count: 2,
+                view_count: 50,
+                collect_count: 1,
+              },
+              author_user_info: { user_id: authorId, user_name: "作者" },
+              tags: [{ tag_name: "AI" }],
+            },
+          ]),
+        );
+      }) as typeof fetch),
+    );
+
+    expect(res.items[0]?.id).toBe(articleId);
+    expect(res.items[0]?.url).toBe(`https://juejin.cn/post/${articleId}`);
+    expect(res.items[0]?.metadata?.articleId).toBe(articleId);
+    expect(res.items[0]?.author?.handle).toBe(authorId);
+    expect(res.items[0]?.metadata?.authorId).toBe(authorId);
+    expect(commentBodies).toEqual([
+      { client_type: 2608, cursor: "0", item_id: articleId, item_type: 2, limit: 20 },
+    ]);
+    expect(res.items[0]?.metadata?.topComments).toEqual(["Other user comment"]);
+  });
+
+  it("blends relevance rank with engagement so nearby items boost but far-down viral items do not jump to #1", async () => {
+    const models = [
+      articleModel({ id: "rel-1", likes: 0, views: 0 }),
+      articleModel({ id: "rel-2", likes: 100, views: 10000 }),
+      articleModel({ id: "rel-3", likes: 10, views: 100 }),
+      ...Array.from({ length: 26 }, (_, i) => articleModel({ id: `rel-${i + 4}`, likes: 1, views: 10 })),
+      articleModel({ id: "rel-30", likes: 5000, views: 500000 }),
+    ];
+    const res = await juejinAdapter.search(
+      ctx((async () => jsonResponse(searchPage(models))) as typeof fetch, { depth: "quick", limit: 35 }),
+    );
+    const ids = res.items.map((item) => item.id);
+    // rel-2 (rel=2, eng=2) gets boosted by high engagement over rel-1 (rel=1, eng=30)
+    expect(ids.indexOf("rel-2")).toBeLessThan(ids.indexOf("rel-1"));
+    // rel-30 (rel=30, eng=1) must NOT jump ahead of rel-1 (rel=1, eng=30)
+    expect(ids.indexOf("rel-1")).toBeLessThan(ids.indexOf("rel-30"));
   });
 
   it("returns no-results for an empty query without fetching", async () => {

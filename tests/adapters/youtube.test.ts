@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { youtubeAdapter } from "../../src/adapters/youtube/index.js";
 import {
+  YTDLP_PRINT_TEMPLATE,
   parseUploadDate,
   parseVtt,
   parseYtdlpJsonLines,
@@ -108,6 +109,64 @@ describe("ytdlp helpers", () => {
     expect(parsed.videos[1]?.webpageUrl).toBe("https://www.youtube.com/watch?v=vid2");
   });
 
+  it("parseYtdlpJsonLines parses projected --print JSON shape including null language entries and meta: null", () => {
+    const projected = {
+      meta: {
+        id: "proj1",
+        title: "Projected Video",
+        webpage_url: "https://www.youtube.com/watch?v=proj1",
+        description: "Compact output",
+        uploader: "proj-uploader",
+        channel: "Proj Channel",
+        upload_date: "20261218",
+        duration: 420,
+        view_count: 1000,
+        like_count: 50,
+        comment_count: 5,
+      },
+      subtitles: {
+        en: [{ ext: "vtt", url: "https://captions.example/proj1.en.vtt" }],
+        "en-US": null,
+        "en-GB": null,
+        "en-orig": null,
+      },
+      automatic_captions: {
+        en: null,
+        "en-US": null,
+        "en-GB": null,
+        "en-orig": [{ ext: "vtt", url: "https://captions.example/proj1.auto.vtt" }],
+      },
+    };
+    const nullMeta = {
+      meta: null,
+      subtitles: { en: null, "en-US": null, "en-GB": null, "en-orig": null },
+      automatic_captions: { en: null, "en-US": null, "en-GB": null, "en-orig": null },
+    };
+
+    const parsed = parseYtdlpJsonLines([JSON.stringify(projected), JSON.stringify(nullMeta)].join("\n"));
+    expect(parsed.invalidLines).toBe(1);
+    expect(parsed.videos).toHaveLength(1);
+    expect(parsed.videos[0]).toEqual({
+      id: "proj1",
+      title: "Projected Video",
+      webpageUrl: "https://www.youtube.com/watch?v=proj1",
+      description: "Compact output",
+      uploader: "proj-uploader",
+      channel: "Proj Channel",
+      uploadDate: "2026-12-18",
+      duration: 420,
+      viewCount: 1000,
+      likeCount: 50,
+      commentCount: 5,
+      subtitles: {
+        en: [{ ext: "vtt", url: "https://captions.example/proj1.en.vtt" }],
+      },
+      automaticCaptions: {
+        "en-orig": [{ ext: "vtt", url: "https://captions.example/proj1.auto.vtt" }],
+      },
+    });
+  });
+
   it("parseVtt strips WEBVTT header, NOTE, inline tags, decodes entities, and deduplicates rolling lines", () => {
     const cues = parseVtt(sampleVtt);
     expect(cues).toEqual([
@@ -169,7 +228,14 @@ describe("youtubeAdapter", () => {
     expect(execMock).toHaveBeenCalledTimes(1);
     expect(execMock).toHaveBeenCalledWith(
       "yt-dlp",
-      ["ytsearch10:typescript runtime", "--dump-json", "--skip-download", "--no-warnings", "--ignore-errors"],
+      [
+        "ytsearch10:typescript runtime",
+        "--print",
+        YTDLP_PRINT_TEMPLATE,
+        "--skip-download",
+        "--no-warnings",
+        "--ignore-errors",
+      ],
       { signal: expect.any(AbortSignal) },
     );
 

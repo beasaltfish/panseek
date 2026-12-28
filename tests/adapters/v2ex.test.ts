@@ -76,7 +76,7 @@ describe("v2exAdapter", () => {
     expect(v2exAdapter.requirements).toEqual({});
   });
 
-  it("searches SOV2EX with window params, maps hits, filters window, and sorts by replies", async () => {
+  it("searches SOV2EX with window params, maps hits, filters window, and blends relevance with replies", async () => {
     const urls: string[] = [];
     const res = await v2exAdapter.search(
       ctx(
@@ -103,8 +103,8 @@ describe("v2exAdapter", () => {
     expect(searchUrl.searchParams.get("lte")).toBe(String(Date.parse("2026-12-22T23:59:59Z") / 1000));
 
     expect(res.status).toMatchObject({ source: "v2ex", state: "ok", attempted: true, itemCount: 2 });
-    expect(res.items.map((item) => item.id)).toEqual(["104", "101"]);
-    expect(res.items[1]).toMatchObject({
+    expect(res.items.map((item) => item.id)).toEqual(["101", "104"]);
+    expect(res.items[0]).toMatchObject({
       source: "v2ex",
       id: "101",
       url: "https://www.v2ex.com/t/101",
@@ -115,7 +115,7 @@ describe("v2exAdapter", () => {
       engagement: { comments: 1 },
       metadata: { node: "tech" },
     });
-    expect(res.items[0]).toMatchObject({
+    expect(res.items[1]).toMatchObject({
       id: "104",
       title: "Only content topic",
       author: { handle: "bob" },
@@ -123,7 +123,68 @@ describe("v2exAdapter", () => {
     });
   });
 
-  it("respects ctx.limit after reply sorting and enriches top topics with replies", async () => {
+  it("blends relevance rank with reply count so nearby topics boost but far-down viral topics do not jump to #1", async () => {
+    const hits = [
+      {
+        _source: {
+          id: 1,
+          title: "Rel 1",
+          content: "c",
+          created: "2026-12-20T10:00:00Z",
+          member: "u1",
+          replies: 0,
+        },
+      },
+      {
+        _source: {
+          id: 2,
+          title: "Rel 2",
+          content: "c",
+          created: "2026-12-20T10:00:00Z",
+          member: "u2",
+          replies: 50,
+        },
+      },
+      {
+        _source: {
+          id: 3,
+          title: "Rel 3",
+          content: "c",
+          created: "2026-12-20T10:00:00Z",
+          member: "u3",
+          replies: 10,
+        },
+      },
+      ...Array.from({ length: 26 }, (_, i) => ({
+        _source: {
+          id: i + 4,
+          title: `Rel ${i + 4}`,
+          content: "c",
+          created: "2026-12-20T10:00:00Z",
+          member: `u${i + 4}`,
+          replies: 1,
+        },
+      })),
+      {
+        _source: {
+          id: 30,
+          title: "Rel 30",
+          content: "c",
+          created: "2026-12-20T10:00:00Z",
+          member: "u30",
+          replies: 500,
+        },
+      },
+    ];
+    const res = await v2exAdapter.search(
+      ctx((async () => jsonResponse({ hits })) as typeof fetch, { depth: "quick", limit: 35 }),
+    );
+    const ids = res.items.map((item) => item.id);
+    expect(ids.indexOf("2")).toBeLessThan(ids.indexOf("1"));
+    expect(ids.indexOf("1")).toBeLessThan(ids.indexOf("30"));
+  });
+
+  it("respects ctx.limit after blended sorting and enriches top topics with replies", async () => {
     const urls: string[] = [];
     const res = await v2exAdapter.search(
       ctx((async (input: string | URL) => {
@@ -145,10 +206,10 @@ describe("v2exAdapter", () => {
     );
 
     expect(urls.filter((u) => u.includes("show.json"))).toHaveLength(2);
-    expect(res.items[0]?.metadata?.topComments).toEqual(["Nice"]);
-    expect(res.items[0]?.engagement).toEqual({ comments: 2 });
-    expect(res.items[1]?.metadata?.topComments).toEqual(["Great topic", "reply text"]);
-    expect(res.items[1]?.engagement).toEqual({ comments: 4 });
+    expect(res.items[0]?.metadata?.topComments).toEqual(["Great topic", "reply text"]);
+    expect(res.items[0]?.engagement).toEqual({ comments: 4 });
+    expect(res.items[1]?.metadata?.topComments).toEqual(["Nice"]);
+    expect(res.items[1]?.engagement).toEqual({ comments: 2 });
 
     const limited = await v2exAdapter.search(
       ctx(
@@ -161,7 +222,7 @@ describe("v2exAdapter", () => {
         { limit: 1, depth: "quick" },
       ),
     );
-    expect(limited.items.map((item) => item.id)).toEqual(["104"]);
+    expect(limited.items.map((item) => item.id)).toEqual(["101"]);
   });
 
   it("does not enrich replies in quick depth or when search fails", async () => {

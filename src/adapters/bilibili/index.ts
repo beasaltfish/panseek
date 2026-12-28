@@ -1,6 +1,7 @@
 import { load } from "cheerio/slim";
 import { redact } from "../../core/config.js";
 import { ResponseTooLargeError, fetchWithRetry, readJsonCapped } from "../../core/http.js";
+import { rankByRelevanceAndEngagement } from "../../core/rank.js";
 import type { Adapter, ResultItem, SearchContext, SourceState, SourceStatus } from "../../core/types.js";
 import { isInWindow } from "../../core/window.js";
 
@@ -406,12 +407,11 @@ export const bilibiliAdapter: Adapter = {
       }
     }
 
-    const rows = [...byBvid.values()].sort((a, b) => {
-      if (b.score !== a.score) {
-        return b.score - a.score;
-      }
-      return a.item.id.localeCompare(b.item.id);
-    });
+    const rows = rankByRelevanceAndEngagement(
+      [...byBvid.values()],
+      (row) => row.score,
+      (row) => row.item.id,
+    );
     const selected = rows.slice(0, ctx.limit);
     const items = selected.map((row) => row.item);
 

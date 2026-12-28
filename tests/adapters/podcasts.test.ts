@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { podcastsAdapter } from "../../src/adapters/podcasts/index.js";
+import { YTDLP_PRINT_TEMPLATE } from "../../src/adapters/youtube/ytdlp.js";
 import type { SearchContext } from "../../src/core/types.js";
 
 function makeCtx(overrides: Partial<SearchContext> = {}): SearchContext {
@@ -109,7 +110,14 @@ describe("podcastsAdapter", () => {
 
     expect(execMock).toHaveBeenCalledWith(
       "yt-dlp",
-      ["ytsearch10:ai agents podcast", "--dump-json", "--skip-download", "--no-warnings", "--ignore-errors"],
+      [
+        "ytsearch10:ai agents podcast",
+        "--print",
+        YTDLP_PRINT_TEMPLATE,
+        "--skip-download",
+        "--no-warnings",
+        "--ignore-errors",
+      ],
       { signal: expect.any(AbortSignal) },
     );
 
@@ -136,7 +144,8 @@ describe("podcastsAdapter", () => {
       "yt-dlp",
       [
         "ytsearch10:AI Podcast interviews",
-        "--dump-json",
+        "--print",
+        YTDLP_PRINT_TEMPLATE,
         "--skip-download",
         "--no-warnings",
         "--ignore-errors",

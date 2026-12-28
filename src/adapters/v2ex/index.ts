@@ -1,6 +1,7 @@
 import { load } from "cheerio/slim";
 import { redact } from "../../core/config.js";
 import { ResponseTooLargeError, fetchWithRetry, readJsonCapped } from "../../core/http.js";
+import { rankByRelevanceAndEngagement } from "../../core/rank.js";
 import type { Adapter, ResultItem, SearchContext, SourceState, SourceStatus } from "../../core/types.js";
 import { isInWindow } from "../../core/window.js";
 
@@ -282,8 +283,12 @@ export const v2exAdapter: Adapter = {
       rows.push({ item, replies });
     }
 
-    rows.sort((a, b) => b.replies - a.replies);
-    const items = rows.slice(0, ctx.limit).map((row) => row.item);
+    const ranked = rankByRelevanceAndEngagement(
+      rows,
+      (row) => row.replies,
+      (row) => row.item.id,
+    );
+    const items = ranked.slice(0, ctx.limit).map((row) => row.item);
 
     if (ctx.depth !== "quick" && !ctx.signal.aborted && items.length > 0) {
       const candidates = items.slice(0, TOP_COMMENT_TOPICS);
