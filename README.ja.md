@@ -28,6 +28,7 @@
   <a href="#クイックスタート">クイックスタート</a> ·
   <a href="#なぜ-panseek-なのか">なぜ panseek か</a> ·
   <a href="#ユースケース">AIエージェント &amp; SDK</a> ·
+  <a href="#cli-オプションと出力形式">CLIオプション</a> ·
   <a href="#20の組み込みソース">20のソース</a> ·
   <a href="#10行でプラグインを書く">プラグイン</a> ·
   <a href="#リファレンス">リファレンス</a>
@@ -120,6 +121,59 @@ const report = await search(
 
 ---
 
+## CLI オプションと出力形式
+
+### 検索フラグ
+
+| フラグ | デフォルト | 説明 |
+|---|---|---|
+| `--sources <list>` | `defaultSources` または **準備完了の全ソース** | カンマ区切りのソース名またはエイリアス（例：`github,hn,arxiv`）。未指定かつ `defaultSources` 未設定の場合、実行環境で利用可能な全ソースを検索します（`yt-dlp` がある場合は `youtube` と `podcasts` も含まれます）。 |
+| `--format <format>` | `table` | 出力形式：`table`、`md`、`json`、`ndjson`。 |
+| `--limit <n>` | `20` | **ソースごと**の最大取得件数（合計ではありません）。 |
+| `--depth <level>` | `default` | `quick` はコメント・返信・VTT字幕の補完をスキップしページ数を抑えます。`default` はページングと上位3件の補完のバランスを取ります。`deep` はさらに多くのページを取得します（Juejin/Bilibili は最大5ページ、StockTwits はより広いストリーム対象）。 |
+| `--days <n>` | `30`（`arxiv`: `365`） | UTC両端含む直近 `N` 日間。日付フラグ未指定時、`arxiv` は `365` 日がデフォルトです。`--from`/`--to` とは排他です。 |
+| `--from <YYYY-MM-DD> --to <YYYY-MM-DD>` | — | 明示的なUTC日付範囲（セット指定必須、`arxiv` の365日デフォルトを上書き）。 |
+| `--output <file>` | `stdout` | レポートを `stdout` の代わりにファイルへ書き出します（`table`/`md` のステータスサマリーは `stderr` に出力されます）。 |
+| `--timeout <seconds>` | `30`（`yt`/`pod`: `120`） | アダプター別タイムアウト秒数。優先順位：`--timeout` > `config.json` の `timeouts` > アダプターデフォルト（`youtube`/`podcasts` は `120s`、その他は `30s`）。全体バジェットは `120s` です。 |
+| `--concurrency <n>` | `6` | 同時実行するアダプターの最大数。 |
+| `--verbose` | `false` | マスク済みの診断ログを `stderr` に出力します。 |
+
+### 出力形式の比較
+
+| 形式 | `stdout` | `stderr` | 適した用途 |
+|---|---|---|---|
+| `table` | CJK表示幅対応の整列・切り詰めテーブル | `sources: ...` ステータスサマリー | ターミナルでの対話閲覧 |
+| `md` | 日付・スニペット・クロスソース `also in ...` 付き Markdown | `sources: ...` ステータスサマリー | AIエージェント・プロンプト・メモ |
+| `json` | 完全な `SearchReport` オブジェクト（`query`, `window`, `results`, `sources`, `meta`） | エラー / `--verbose` のみ | スクリプト・プログラム連携 |
+| `ndjson` | 1行1 `ResultItem` JSON + 末尾に `_meta` サマリー行 | エラー / `--verbose` のみ | ストリーミング `jq` パイプライン |
+
+> [!TIP]
+> **低速ソースとパフォーマンスのヒント**
+>
+> **`youtube` (`yt`)** と **`podcasts` (`pod`)** は `yt-dlp` を呼び出して最大25件の動画ページを検査します（`default`/`deep` ではVTT字幕も取得）。デフォルトタイムアウトは `120s` で、通常 **30〜100秒** かかります（`github`、`hackernews`、`arxiv`、`news_rss`、`v2ex`、`juejin`、`bilibili` の **1〜5秒** に比べて大幅に遅くなります）。また、`SCRAPECREATORS_API_KEY` なしの `tiktok` (`tt`) / `instagram` (`ig`) キー不要フォールバック（Web探索 + `yt-dlp`）も時間がかかったりBotブロックに当たったりする場合があります。
+>
+> ```bash
+> # 高速な技術・ニュース検索（yt-dlp ソースを除外）
+> panseek "local llm" --sources github,hn,arxiv,news_rss --format md
+>
+> # ソース横断のクイックスキャン
+> panseek "local llm" --depth quick --limit 5
+>
+> # YouTube とポッドキャストを明示指定（件数制限 + quick）
+> panseek "local llm" --sources yt,pod --limit 5 --depth quick
+> ```
+>
+> `~/.config/panseek/config.json` に高速なデフォルト設定を保存できます：
+>
+> ```json
+> {
+>   "defaultSources": ["github", "hn", "arxiv", "news_rss"],
+>   "timeouts": { "youtube": 45, "podcasts": 45 }
+> }
+> ```
+
+---
+
 ## 20の組み込みソース
 
 エイリアス（`hn`, `gh`, `yt`, `pod`, `pm`, `news`, `dev`, `bsky`, `twitter`, `tt`, `xhs`, `st`, `v2`, `jj`, `bili`, `th`, `ig`）はどこでも利用可能です。未設定の Tier 1/2 ソースは必ず `skipped-unconfigured` を返し、偽の `no-results` にはしません。
@@ -131,17 +185,17 @@ const report = await search(
 | `web` | — | キー不要ラダー（Reddit向けBrave HTML / DDG / Startpage / 任意SearXNG） | `BRAVE_API_KEY`, `EXA_API_KEY`, `SERPER_API_KEY`, `PARALLEL_API_KEY`, `PANSEEK_SEARXNG_URL` |
 | `hackernews` | `hn` | Algolia (`search` + `search_by_date`) + Firebase トップコメント | なし |
 | `reddit` | — | キー不要Web探索 (`site:reddit.com`) + Arctic Shift アーカイブ補完 | なし |
-| `github` | `gh` | GitHub Search API（リポジトリ・Issues・PR） | 任意 `GITHUB_TOKEN`（または `gh auth token`） |
-| `arxiv` | — | arXiv Atom API (`export.arxiv.org`、フレーズ検索 + 関連度順、単語ANDフォールバック、デフォルト365日) | なし |
-| `polymarket` | `pm` | Gamma API 予測市場・オッズ | なし |
-| `news_rss` | `news`, `rss` | Google News RSS + Bing News RSS（並列取得・統合、Bingリダイレクト展開、片側失敗時は `partial`） | なし |
+| `github` | `gh` | GitHub Search API（リポジトリ・Issues・PR、関連度ベストマッチ順） | 任意 `GITHUB_TOKEN`（または `gh auth token`） |
+| `arxiv` | — | arXiv Atom API（`export.arxiv.org`、フレーズ検索 + 関連度順、単語ANDフォールバック、デフォルト365日） | なし |
+| `polymarket` | `pm` | Gamma API 予測市場・オッズ（クエリトークン関連度フィルタ付き） | なし |
+| `news_rss` | `news`, `rss` | Google News RSS + Bing News RSS（並列統合、Bing はクエリ文字種に応じたロケール指定、リダイレクト展開、片側失敗時は `partial`） | なし |
 | `devto` | `dev` | Forem 公開API（記事 + コメント） | なし |
-| `youtube` | `yt` | `yt-dlp` 動画検索 + VTT字幕抽出 | `yt-dlp` バイナリ |
-| `podcasts` | `pod` | `yt-dlp` 長尺ポッドキャスト検索 + タイムスタンプ付きVTTハイライト | `yt-dlp` バイナリ |
+| `youtube` | `yt` | ⏱ 低速（約 `30〜100s`、`120s` タイムアウト）— `yt-dlp` コンパクト `--print` メタデータ射影 + 上位3件のVTT字幕抽出 | `yt-dlp` バイナリ |
+| `podcasts` | `pod` | ⏱ 低速（約 `30〜100s`、`120s` タイムアウト）— `yt-dlp` コンパクト `--print` メタデータ射影 + 上位3件のタイムスタンプ付きVTTハイライト | `yt-dlp` バイナリ |
 | `stocktwits` | `st` | 公開シンボルストリーム + シンボル検索（金融トピック判定、Bullish/Bearish 感情集計） | なし |
-| `v2ex` | `v2` | SOV2EX 全文検索 + V2EX 返信補完 | なし |
-| `juejin` | `jj` | Juejin 公開検索 + コメントAPI（エンゲージメント混合スコア順） | なし |
-| `bilibili` | `bili` | Bilibili 公開動画検索 + 返信API（`pubdate` 期間指定） | なし |
+| `v2ex` | `v2` | SOV2EX 全文検索 + V2EX 返信補完（関連度 + エンゲージメント混合ランキング） | なし |
+| `juejin` | `jj` | Juejin 公開検索 + コメントAPI（関連度 + エンゲージメント混合ランキング） | なし |
+| `bilibili` | `bili` | Bilibili 公開動画検索 + 返信API（`pubdate` 期間指定、関連度 + エンゲージメント混合ランキング） | なし |
 
 ### Tier 1 & Tier 2 — 無料アカウント / 任意認証・ローカルサービス（6ソース）
 
@@ -199,13 +253,12 @@ panseek adapter new my_source
 ## リファレンス
 
 <details>
-<summary><strong>CLIコマンド・オプション・出力形式・終了コード</strong></summary>
+<summary><strong>CLIサブコマンド・終了コード</strong></summary>
+
+検索フラグと出力形式（`table`, `md`, `json`, `ndjson`）は上記の **[CLI オプションと出力形式](#cli-オプションと出力形式)** を参照してください。
 
 ```bash
-panseek "query" [--sources web,hackernews] [--days 30] [--from YYYY-MM-DD --to YYYY-MM-DD]
-                [--limit 20] [--depth quick|default|deep]
-                [--format table|md|json|ndjson] [--output FILE]
-                [--timeout 30] [--concurrency 6] [--verbose]
+panseek "query" [flags...]
 panseek sources [--json]
 panseek doctor [--json]
 panseek setup [--sources list]
@@ -213,8 +266,6 @@ panseek auth <source>
 panseek adapter new <name>
 ```
 
-- **期間指定**: デフォルトは直近30日間（UTC両端含む）。日付オプション未指定時、`arxiv` はデフォルトで直近365日間を対象とし、明示的な `--days` や `--from/--to` が優先されます。`--days` と `--from/--to` は排他で、`--from` と `--to` はセット指定が必要です。
-- **出力形式**: `table`（デフォルト）、`md`、`json`（完全な `SearchReport`）、`ndjson`（1行1件 + 末尾 `_meta` 行）。
 - **終了コード**: `0`（1つ以上のソースが `ok`/`no-results`/`partial`、またはヘルプ・サブコマンド成功）、`2`（引数・設定・プラグインエラー）、`3`（全ソースが利用不可または失敗）。
 
 </details>
@@ -254,7 +305,7 @@ panseek adapter new <name>
 
 ```bash
 pnpm install
-pnpm test        # 300+ オフラインフィクスチャ & 契約テスト（外部通信なし）
+pnpm test        # 400+ オフラインフィクスチャ & 契約テスト（外部通信なし）
 pnpm test:live   # 任意の手動ライブスモークテスト
 pnpm typecheck   # strict tsc --noEmit
 pnpm lint        # biome check .

@@ -28,6 +28,7 @@
   <a href="#quick-start">Quick Start</a> ·
   <a href="#why-panseek">Why panseek?</a> ·
   <a href="#use-cases">For AI Agents &amp; SDK</a> ·
+  <a href="#cli-options--output-formats">CLI Options</a> ·
   <a href="#20-built-in-sources">20 Sources</a> ·
   <a href="#write-a-plugin-in-10-lines">Plugins</a> ·
   <a href="#reference">Reference</a>
@@ -120,6 +121,59 @@ const report = await search(
 
 ---
 
+## CLI Options & Output Formats
+
+### Search Flags
+
+| Flag | Default | Description |
+|---|---|---|
+| `--sources <list>` | `defaultSources` or **all ready sources** | Comma-separated source names or aliases (e.g. `github,hn,arxiv`). When omitted and `defaultSources` is unset, runs every ready source on your machine — including `youtube` and `podcasts` if `yt-dlp` is installed. |
+| `--format <format>` | `table` | Output format: `table`, `md`, `json`, or `ndjson`. |
+| `--limit <n>` | `20` | Maximum results **per source** (not total across all sources). |
+| `--depth <level>` | `default` | `quick` skips comment, reply, and VTT-caption enrichment and fetches fewer pages; `default` balances pagination with top-3 enrichment; `deep` fetches more pages (up to 5 on Juejin/Bilibili and larger StockTwits stream targets). |
+| `--days <n>` | `30` (`arxiv`: `365`) | Look back `N` days in UTC inclusive. When no date flags are given, `arxiv` defaults to `365` days. Mutually exclusive with `--from`/`--to`. |
+| `--from <YYYY-MM-DD> --to <YYYY-MM-DD>` | — | Explicit inclusive UTC date window (must be passed together; overrides `arxiv`'s 365-day default). |
+| `--output <file>` | `stdout` | Write the formatted report to a file instead of `stdout` (`table`/`md` status summary still prints to `stderr`). |
+| `--timeout <seconds>` | `30` (`yt`/`pod`: `120`) | Per-adapter timeout in seconds. Priority: `--timeout` > `config.json` `timeouts` > adapter default (`120s` for `youtube`/`podcasts`, `30s` for all others). Overall run budget is `120s`. |
+| `--concurrency <n>` | `6` | Maximum adapters running concurrently. |
+| `--verbose` | `false` | Print redacted diagnostic logs to `stderr`. |
+
+### Output Formats
+
+| Format | `stdout` | `stderr` | Best for |
+|---|---|---|---|
+| `table` | Aligned columns with CJK-aware display width & truncation | `sources: ...` status summary | Interactive terminal browsing |
+| `md` | Markdown report with dates, snippets, and cross-source `also in ...` notes | `sources: ...` status summary | AI agents, prompts, and notes |
+| `json` | Complete `SearchReport` object (`query`, `window`, `results`, `sources`, `meta`) | Errors / `--verbose` only | Programmatic scripts & APIs |
+| `ndjson` | One `ResultItem` JSON object per line + trailing `_meta` summary line | Errors / `--verbose` only | Streaming `jq` pipelines |
+
+> [!TIP]
+> **Slow sources & performance tips**
+>
+> **`youtube` (`yt`)** and **`podcasts` (`pod`)** invoke `yt-dlp` to inspect up to 25 video pages (plus VTT captions in `default`/`deep`). They carry a `120s` default timeout and typically take **30–100s**, compared to **1–5s** for direct API/RSS sources (`github`, `hackernews`, `arxiv`, `news_rss`, `v2ex`, `juejin`, `bilibili`). Keyless `tiktok` (`tt`) and `instagram` (`ig`) fallbacks (web discovery + `yt-dlp` without `SCRAPECREATORS_API_KEY`) can also be slower or hit bot walls.
+>
+> ```bash
+> # Fast tech & news search (skipping yt-dlp sources)
+> panseek "local llm" --sources github,hn,arxiv,news_rss --format md
+>
+> # Quick scan across sources
+> panseek "local llm" --depth quick --limit 5
+>
+> # Explicitly include YouTube & Podcasts with a tighter cap
+> panseek "local llm" --sources yt,pod --limit 5 --depth quick
+> ```
+>
+> Persist fast defaults in `~/.config/panseek/config.json`:
+>
+> ```json
+> {
+>   "defaultSources": ["github", "hn", "arxiv", "news_rss"],
+>   "timeouts": { "youtube": 45, "podcasts": 45 }
+> }
+> ```
+
+---
+
 ## 20 Built-in Sources
 
 Aliases work everywhere (`hn`, `gh`, `yt`, `pod`, `pm`, `news`, `dev`, `bsky`, `twitter`, `tt`, `xhs`, `st`, `v2`, `jj`, `bili`, `th`, `ig`). Unconfigured Tier 1/2 sources always report `skipped-unconfigured` — never a fake `no-results`.
@@ -131,17 +185,17 @@ Aliases work everywhere (`hn`, `gh`, `yt`, `pod`, `pm`, `news`, `dev`, `bsky`, `
 | `web` | — | Keyless ladder (Brave HTML for Reddit, DDG, Startpage, optional SearXNG) | `BRAVE_API_KEY`, `EXA_API_KEY`, `SERPER_API_KEY`, `PARALLEL_API_KEY`, `PANSEEK_SEARXNG_URL` |
 | `hackernews` | `hn` | Algolia (`search` + `search_by_date`) + Firebase top comments | None |
 | `reddit` | — | Keyless web discovery (`site:reddit.com`) + Arctic Shift archive enrichment | None |
-| `github` | `gh` | GitHub Search API (repos, issues, PRs) | Optional `GITHUB_TOKEN` (or `gh auth token`) |
+| `github` | `gh` | GitHub Search API (best-match relevance for repos, issues, PRs) | Optional `GITHUB_TOKEN` (or `gh auth token`) |
 | `arxiv` | — | arXiv Atom API (`export.arxiv.org`, quoted phrase + relevance sort, per-term AND fallback, 365-day default lookback) | None |
-| `polymarket` | `pm` | Gamma API prediction markets & live odds | None |
-| `news_rss` | `news`, `rss` | Google News RSS + Bing News RSS (concurrent merge, Bing redirect unwrap, honest `partial`) | None |
+| `polymarket` | `pm` | Gamma API prediction markets & live odds (query-token relevance filtering) | None |
+| `news_rss` | `news`, `rss` | Google News RSS + Bing News RSS (concurrent merge, query-script locale for Bing, Bing redirect unwrap, honest `partial`) | None |
 | `devto` | `dev` | Forem public API articles & top comments | None |
-| `youtube` | `yt` | `yt-dlp` video search + VTT captions | `yt-dlp` binary |
-| `podcasts` | `pod` | `yt-dlp` long-form podcast search + timestamped VTT highlights | `yt-dlp` binary |
+| `youtube` | `yt` | ⏱ Slow (`~30–100s`, `120s` timeout) — `yt-dlp` compact `--print` metadata projection + top-3 VTT captions | `yt-dlp` binary |
+| `podcasts` | `pod` | ⏱ Slow (`~30–100s`, `120s` timeout) — `yt-dlp` compact `--print` metadata projection + top-3 timestamped VTT highlights | `yt-dlp` binary |
 | `stocktwits` | `st` | Public symbol stream + symbol search (financial-topic gate, Bullish/Bearish sentiment aggregate) | None |
-| `v2ex` | `v2` | SOV2EX full-text search + V2EX replies enrichment | None |
-| `juejin` | `jj` | Juejin public search + comment APIs (engagement-mix ranking) | None |
-| `bilibili` | `bili` | Bilibili public video search + reply API (`pubdate` window bounds) | None |
+| `v2ex` | `v2` | SOV2EX full-text search + V2EX replies enrichment (relevance + engagement blended ranking) | None |
+| `juejin` | `jj` | Juejin public search + comment APIs (relevance + engagement blended ranking) | None |
+| `bilibili` | `bili` | Bilibili public video search + reply API (`pubdate` window bounds, relevance + engagement blended ranking) | None |
 
 ### Tier 1 & Tier 2 — Free Account / Optional Credentials (6 sources)
 
@@ -199,13 +253,12 @@ panseek adapter new my_source
 ## Reference
 
 <details>
-<summary><strong>CLI Commands, Flags, Output Formats & Exit Codes</strong></summary>
+<summary><strong>CLI Subcommands & Exit Codes</strong></summary>
+
+For search flags and output formats (`table`, `md`, `json`, `ndjson`), see **[CLI Options & Output Formats](#cli-options--output-formats)** above.
 
 ```bash
-panseek "query" [--sources web,hackernews] [--days 30] [--from YYYY-MM-DD --to YYYY-MM-DD]
-                [--limit 20] [--depth quick|default|deep]
-                [--format table|md|json|ndjson] [--output FILE]
-                [--timeout 30] [--concurrency 6] [--verbose]
+panseek "query" [flags...]
 panseek sources [--json]
 panseek doctor [--json]
 panseek setup [--sources list]
@@ -213,12 +266,6 @@ panseek auth <source>
 panseek adapter new <name>
 ```
 
-- **Time window**: Default is last 30 days UTC (`since = today - 30d`, `until = today`, inclusive). When no date flags are given, `arxiv` defaults to a 365-day lookback; explicit `--days` or `--from/--to` always wins. `--days` and `--from/--to` are mutually exclusive; `--from` and `--to` must be given together.
-- **Output formats**:
-  - `table` (default): aligned columns on stdout + `sources: ...` status summary on stderr.
-  - `md`: Markdown report with dates, snippets, and cross-source `also in ...` notes + stderr status summary.
-  - `json`: complete `SearchReport` object (`query`, `window`, `results`, `sources`, `meta`).
-  - `ndjson`: one `ResultItem` JSON object per line + trailing `_meta` summary line.
 - **Exit codes**:
   - `0` — at least one requested source ended in `ok`, `no-results`, or `partial` (also `--help`, `--version`, `sources`, `doctor`, `setup`, `auth`, `adapter new`).
   - `2` — usage error, unknown source, invalid flag, or malformed `config.json` / plugin.
@@ -283,7 +330,7 @@ Requires **Node `>= 20`** and **`pnpm`**:
 
 ```bash
 pnpm install
-pnpm test        # 300+ offline fixture & contract tests (zero live network)
+pnpm test        # 400+ offline fixture & contract tests (zero live network)
 pnpm test:live   # optional manual smoke tests against live keyless endpoints
 pnpm typecheck   # strict tsc --noEmit
 pnpm lint        # biome check .

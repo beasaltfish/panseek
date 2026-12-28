@@ -28,6 +28,7 @@
   <a href="#快速开始">快速开始</a> ·
   <a href="#为什么选择-panseek">为什么选 panseek</a> ·
   <a href="#高频使用场景">AI Agent 与 SDK</a> ·
+  <a href="#cli-选项与输出格式">CLI 选项</a> ·
   <a href="#20-个内置数据源">20 个数据源</a> ·
   <a href="#10-行代码写一个插件">插件扩展</a> ·
   <a href="#完整参考手册">完整参考</a>
@@ -120,6 +121,59 @@ const report = await search(
 
 ---
 
+## CLI 选项与输出格式
+
+### 搜索参数
+
+| 参数 | 默认值 | 说明 |
+|---|---|---|
+| `--sources <list>` | `defaultSources` 或 **所有就绪源** | 逗号分隔的源名或别名（如 `github,hn,arxiv`）。未指定且未配置 `defaultSources` 时，会自动运行本机所有就绪源——若安装了 `yt-dlp`，也会包含 `youtube` 和 `podcasts`。 |
+| `--format <format>` | `table` | 输出格式：`table`、`md`、`json` 或 `ndjson`。 |
+| `--limit <n>` | `20` | **每个源**的最大返回条数（非总条数）。 |
+| `--depth <level>` | `default` | `quick` 跳过评论、回复与 VTT 字幕补全并减少翻页；`default` 平衡翻页与 Top-3 补全；`deep` 抓取更多页（掘金/B 站最多 5 页，StockTwits 更大流目标）。 |
+| `--days <n>` | `30`（`arxiv`: `365`） | UTC 闭区间回溯天数。未指定日期参数时，`arxiv` 默认回溯 `365` 天。与 `--from`/`--to` 互斥。 |
+| `--from <YYYY-MM-DD> --to <YYYY-MM-DD>` | — | 显式 UTC 日期窗口（必须成对传入；覆盖 `arxiv` 的 365 天默认值）。 |
+| `--output <file>` | `stdout` | 将格式化报告写入文件而非 `stdout`（`table`/`md` 的状态汇总仍打印到 `stderr`）。 |
+| `--timeout <seconds>` | `30`（`yt`/`pod`: `120`） | 单适配器超时秒数。优先级：`--timeout` > `config.json` `timeouts` > 适配器默认（`youtube`/`podcasts` 为 `120s`，其余为 `30s`）。全局总预算为 `120s`。 |
+| `--concurrency <n>` | `6` | 最大并发运行的适配器数量。 |
+| `--verbose` | `false` | 向 `stderr` 输出脱敏诊断日志。 |
+
+### 输出格式对比
+
+| 格式 | `stdout` 内容 | `stderr` 行为 | 适用场景 |
+|---|---|---|---|
+| `table` | 支持 CJK 显示宽度对齐与截断的表格 | 输出 `sources: ...` 状态汇总 | 终端交互浏览 |
+| `md` | 含日期、摘要与跨源 `also in ...` 提示的 Markdown 报告 | 输出 `sources: ...` 状态汇总 | AI Agent、Prompt 与笔记 |
+| `json` | 完整的 `SearchReport` 对象（`query`、`window`、`results`、`sources`、`meta`） | 仅报错 / `--verbose` | 程序脚本与 API 集成 |
+| `ndjson` | 每行一条 `ResultItem` JSON，末尾附带 `_meta` 汇总行 | 仅报错 / `--verbose` | 流式 `jq` 管道处理 |
+
+> [!TIP]
+> **慢源与性能建议**
+>
+> **`youtube` (`yt`)** 和 **`podcasts` (`pod`)** 会调用 `yt-dlp` 检查最多 25 个视频页面（`default`/`deep` 模式下还会拉取 VTT 字幕），默认超时为 `120s`，典型耗时约 **30–100s**；而直接走 API/RSS 的源（`github`、`hackernews`、`arxiv`、`news_rss`、`v2ex`、`juejin`、`bilibili`）通常只需 **1–5s**。此外，无 `SCRAPECREATORS_API_KEY` 时的 `tiktok` (`tt`) 与 `instagram` (`ig`) 免 Key 回退（网页发现 + `yt-dlp`）也可能较慢或触发反爬。
+>
+> ```bash
+> # 快速技术与新闻检索（跳过 yt-dlp 源）
+> panseek "local llm" --sources github,hn,arxiv,news_rss --format md
+>
+> # 快速扫描多个源
+> panseek "local llm" --depth quick --limit 5
+>
+> # 显式查询 YouTube 与播客并限制数量
+> panseek "local llm" --sources yt,pod --limit 5 --depth quick
+> ```
+>
+> 在 `~/.config/panseek/config.json` 中持久化快速默认配置：
+>
+> ```json
+> {
+>   "defaultSources": ["github", "hn", "arxiv", "news_rss"],
+>   "timeouts": { "youtube": 45, "podcasts": 45 }
+> }
+> ```
+
+---
+
 ## 20 个内置数据源
 
 CLI 和库均支持短别名（`hn`、`gh`、`yt`、`pod`、`pm`、`news`、`dev`、`bsky`、`twitter`、`tt`、`xhs`、`st`、`v2`、`jj`、`bili`、`th`、`ig`）。未配置的 Tier 1 / Tier 2 源永远诚实返回 `skipped-unconfigured`，绝不伪装成 `no-results`。
@@ -131,17 +185,17 @@ CLI 和库均支持短别名（`hn`、`gh`、`yt`、`pod`、`pm`、`news`、`dev
 | `web` | — | 免 Key 阶梯（Reddit 走 Brave HTML，其余走 DDG → Startpage → 可选 SearXNG） | `BRAVE_API_KEY`、`EXA_API_KEY`、`SERPER_API_KEY`、`PARALLEL_API_KEY`、`PANSEEK_SEARXNG_URL` |
 | `hackernews` | `hn` | Algolia（`search` + `search_by_date`）+ Firebase 热门评论 | 无 |
 | `reddit` | — | 免 Key 网页发现（`site:reddit.com`）+ Arctic Shift 存档补全 | 无 |
-| `github` | `gh` | GitHub Search API（仓库、Issues、PRs） | 可选 `GITHUB_TOKEN`（或 `gh auth token`）提额 |
+| `github` | `gh` | GitHub Search API（仓库、Issues、PRs，默认最佳匹配相关性排序） | 可选 `GITHUB_TOKEN`（或 `gh auth token`）提额 |
 | `arxiv` | — | arXiv Atom API（`export.arxiv.org`，短语精确检索 + 相关性排序、分词 AND 回退，默认回溯 365 天） | 无 |
-| `polymarket` | `pm` | Gamma API 预测市场与实时赔率 | 无 |
-| `news_rss` | `news`, `rss` | Google News RSS + Bing News RSS（并发合并、Bing 跳转链接还原、单源失败如实报 `partial`） | 无 |
+| `polymarket` | `pm` | Gamma API 预测市场与实时赔率（含查询词相关性过滤） | 无 |
+| `news_rss` | `news`, `rss` | Google News RSS + Bing News RSS（并发合并、Bing 按查询语种设区域、跳转链接还原、单源失败如实报 `partial`） | 无 |
 | `devto` | `dev` | Forem 公开文章与热门评论 API | 无 |
-| `youtube` | `yt` | `yt-dlp` 视频搜索 + VTT 字幕提取 | 本机 `yt-dlp` |
-| `podcasts` | `pod` | `yt-dlp` 长音频播客搜索 + 带时间戳的 VTT 摘要 | 本机 `yt-dlp` |
+| `youtube` | `yt` | ⏱ 较慢（约 `30–100s`，默认超时 `120s`）— `yt-dlp` 精简 `--print` 元数据投影 + Top-3 VTT 字幕提取 | 本机 `yt-dlp` |
+| `podcasts` | `pod` | ⏱ 较慢（约 `30–100s`，默认超时 `120s`）— `yt-dlp` 精简 `--print` 元数据投影 + Top-3 带时间戳 VTT 摘要 | 本机 `yt-dlp` |
 | `stocktwits` | `st` | 公开 symbol 流与 symbol 搜索（金融主题门控、Bullish/Bearish 情绪汇总） | 无 |
-| `v2ex` | `v2` | SOV2EX 全文搜索 + V2EX 回复补全 | 无 |
-| `juejin` | `jj` | 掘金公开搜索与评论 API（互动混合分排序） | 无 |
-| `bilibili` | `bili` | B 站公开视频搜索与评论 API（`pubdate` 窗口限制） | 无 |
+| `v2ex` | `v2` | SOV2EX 全文搜索 + V2EX 回复补全（相关性与互动混合排序） | 无 |
+| `juejin` | `jj` | 掘金公开搜索与评论 API（相关性与互动混合排序） | 无 |
+| `bilibili` | `bili` | B 站公开视频搜索与评论 API（`pubdate` 窗口限制，相关性与互动混合排序） | 无 |
 
 ### Tier 1 & Tier 2 — 免费账号 / 可选凭据 / 本地服务（6 个源）
 
@@ -199,13 +253,12 @@ panseek adapter new my_source
 ## 完整参考手册
 
 <details>
-<summary><strong>CLI 命令、参数、输出格式与退出码</strong></summary>
+<summary><strong>CLI 子命令与退出码</strong></summary>
+
+搜索参数与输出格式（`table`、`md`、`json`、`ndjson`）请见上方的 **[CLI 选项与输出格式](#cli-选项与输出格式)**。
 
 ```bash
-panseek "query" [--sources web,hackernews] [--days 30] [--from YYYY-MM-DD --to YYYY-MM-DD]
-                [--limit 20] [--depth quick|default|deep]
-                [--format table|md|json|ndjson] [--output FILE]
-                [--timeout 30] [--concurrency 6] [--verbose]
+panseek "query" [flags...]
 panseek sources [--json]
 panseek doctor [--json]
 panseek setup [--sources list]
@@ -213,12 +266,6 @@ panseek auth <source>
 panseek adapter new <name>
 ```
 
-- **时间窗口**：默认最近 30 天（UTC 闭区间）；未指定日期参数时，`arxiv` 默认回溯 365 天，显式传入 `--days` 或 `--from/--to` 时以显式参数为准。`--days` 与 `--from/--to` 互斥，`--from` 和 `--to` 必须成对传入。
-- **输出格式**：
-  - `table`（默认）：stdout 输出对齐表格，stderr 输出 `sources: ...` 状态汇总。
-  - `md`：Markdown 报告（含发布时间、摘要与跨源 `also in ...` 提示）+ stderr 状态汇总。
-  - `json`：完整的 `SearchReport` 对象（`query`、`window`、`results`、`sources`、`meta`）。
-  - `ndjson`：每行一条 `ResultItem` JSON，末尾附带 `_meta` 汇总行，适合流式管道处理。
 - **退出码**：
   - `0` — 至少有一个请求的源以 `ok`、`no-results` 或 `partial` 结束（`--help`、`--version`、`sources`、`doctor`、`setup`、`auth`、`adapter new` 成功时也为 `0`）。
   - `2` — 用法错误、未知源名、非法参数或损坏的 `config.json` / 插件。
@@ -283,7 +330,7 @@ panseek adapter new <name>
 
 ```bash
 pnpm install
-pnpm test        # 300+ 离线 fixture 与契约测试（零外网请求）
+pnpm test        # 400+ 离线 fixture 与契约测试（零外网请求）
 pnpm test:live   # 可选手动线上烟雾测试
 pnpm typecheck   # 严格模式 tsc --noEmit
 pnpm lint        # biome check .

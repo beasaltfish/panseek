@@ -28,6 +28,7 @@
   <a href="#inicio-rápido">Inicio rápido</a> ·
   <a href="#por-qué-panseek">Por qué panseek</a> ·
   <a href="#casos-de-uso">Agentes IA y SDK</a> ·
+  <a href="#opciones-cli-y-formatos-de-salida">Opciones CLI</a> ·
   <a href="#20-fuentes-integradas">20 Fuentes</a> ·
   <a href="#crea-un-plugin-en-10-líneas">Plugins</a> ·
   <a href="#referencia">Referencia</a>
@@ -120,6 +121,59 @@ const report = await search(
 
 ---
 
+## Opciones CLI y formatos de salida
+
+### Flags de búsqueda
+
+| Flag | Por defecto | Descripción |
+|---|---|---|
+| `--sources <list>` | `defaultSources` o **todas las fuentes listas** | Lista separada por comas de fuentes o alias (p. ej. `github,hn,arxiv`). Si se omite y no hay `defaultSources`, ejecuta todas las fuentes listas en tu equipo — incluyendo `youtube` y `podcasts` si `yt-dlp` está instalado. |
+| `--format <format>` | `table` | Formato de salida: `table`, `md`, `json` o `ndjson`. |
+| `--limit <n>` | `20` | Máximo de resultados **por fuente** (no total). |
+| `--depth <level>` | `default` | `quick` omite comentarios, respuestas y subtítulos VTT y consulta menos páginas; `default` equilibra paginación y enriquecimiento top-3; `deep` consulta más páginas (hasta 5 en Juejin/Bilibili y objetivos de stream mayores en StockTwits). |
+| `--days <n>` | `30` (`arxiv`: `365`) | Últimos `N` días en UTC (inclusivo). Sin flags de fecha, `arxiv` usa `365` días por defecto. Mutuamente excluyente con `--from`/`--to`. |
+| `--from <YYYY-MM-DD> --to <YYYY-MM-DD>` | — | Ventana de fechas UTC explícita (deben pasarse juntos; sobrescribe los 365 días por defecto de `arxiv`). |
+| `--output <file>` | `stdout` | Escribe el informe formateado en un archivo en lugar de `stdout` (el resumen de estados de `table`/`md` sigue saliendo por `stderr`). |
+| `--timeout <seconds>` | `30` (`yt`/`pod`: `120`) | Timeout por adaptador en segundos. Prioridad: `--timeout` > `timeouts` en `config.json` > valor por defecto del adaptador (`120s` para `youtube`/`podcasts`, `30s` para los demás). Presupuesto global: `120s`. |
+| `--concurrency <n>` | `6` | Máximo de adaptadores ejecutándose en paralelo. |
+| `--verbose` | `false` | Imprime logs de diagnóstico redactados en `stderr`. |
+
+### Formatos de salida
+
+| Formato | `stdout` | `stderr` | Mejor para |
+|---|---|---|---|
+| `table` | Columnas alineadas con ancho de pantalla y truncado compatible con CJK | Resumen `sources: ...` | Exploración en terminal |
+| `md` | Informe Markdown con fechas, extractos y notas `also in ...` | Resumen `sources: ...` | Agentes de IA, prompts y notas |
+| `json` | Objeto `SearchReport` completo (`query`, `window`, `results`, `sources`, `meta`) | Solo errores / `--verbose` | Scripts y APIs |
+| `ndjson` | Un objeto JSON `ResultItem` por línea + línea final `_meta` | Solo errores / `--verbose` | Pipelines en streaming con `jq` |
+
+> [!TIP]
+> **Fuentes lentas y consejos de rendimiento**
+>
+> **`youtube` (`yt`)** y **`podcasts` (`pod`)** invocan `yt-dlp` para inspeccionar hasta 25 páginas de video (más subtítulos VTT en `default`/`deep`). Tienen un timeout por defecto de `120s` y suelen tardar **30–100s**, frente a **1–5s** de las fuentes API/RSS directas (`github`, `hackernews`, `arxiv`, `news_rss`, `v2ex`, `juejin`, `bilibili`). Los respaldos sin clave de `tiktok` (`tt`) e `instagram` (`ig`) (descubrimiento web + `yt-dlp` sin `SCRAPECREATORS_API_KEY`) también pueden ser más lentos o toparse con bloqueos anti-bot.
+>
+> ```bash
+> # Búsqueda rápida de tecnología y noticias (sin fuentes yt-dlp)
+> panseek "local llm" --sources github,hn,arxiv,news_rss --format md
+>
+> # Escaneo rápido entre fuentes
+> panseek "local llm" --depth quick --limit 5
+>
+> # Incluir YouTube y Podcasts explícitamente con límite reducido
+> panseek "local llm" --sources yt,pod --limit 5 --depth quick
+> ```
+>
+> Guarda tus valores rápidos por defecto en `~/.config/panseek/config.json`:
+>
+> ```json
+> {
+>   "defaultSources": ["github", "hn", "arxiv", "news_rss"],
+>   "timeouts": { "youtube": 45, "podcasts": 45 }
+> }
+> ```
+
+---
+
 ## 20 fuentes integradas
 
 Los alias funcionan en todas partes (`hn`, `gh`, `yt`, `pod`, `pm`, `news`, `dev`, `bsky`, `twitter`, `tt`, `xhs`, `st`, `v2`, `jj`, `bili`, `th`, `ig`). Las fuentes Tier 1/2 sin configurar siempre reportan `skipped-unconfigured` — nunca un falso `no-results`.
@@ -131,17 +185,17 @@ Los alias funcionan en todas partes (`hn`, `gh`, `yt`, `pod`, `pm`, `news`, `dev
 | `web` | — | Escalera sin clave (Brave HTML para Reddit, DDG, Startpage, SearXNG opcional) | `BRAVE_API_KEY`, `EXA_API_KEY`, `SERPER_API_KEY`, `PARALLEL_API_KEY`, `PANSEEK_SEARXNG_URL` |
 | `hackernews` | `hn` | Algolia (`search` + `search_by_date`) + comentarios principales en Firebase | Ninguna |
 | `reddit` | — | Descubrimiento web sin clave (`site:reddit.com`) + enriquecimiento en Arctic Shift | Ninguna |
-| `github` | `gh` | GitHub Search API (repositorios, issues y PRs) | `GITHUB_TOKEN` opcional (o `gh auth token`) |
+| `github` | `gh` | GitHub Search API (relevancia *best-match* en repositorios, issues y PRs) | `GITHUB_TOKEN` opcional (o `gh auth token`) |
 | `arxiv` | — | arXiv Atom API (`export.arxiv.org`, frase exacta + orden por relevancia, respaldo AND por término, ventana por defecto de 365 días) | Ninguna |
-| `polymarket` | `pm` | Gamma API de mercados de predicción y probabilidades | Ninguna |
-| `news_rss` | `news`, `rss` | Google News RSS + Bing News RSS (fusión concurrente, desenrollado de enlaces Bing y `partial` honesto) | Ninguna |
+| `polymarket` | `pm` | Gamma API de mercados de predicción y probabilidades (con filtro de relevancia por tokens) | Ninguna |
+| `news_rss` | `news`, `rss` | Google News RSS + Bing News RSS (fusión concurrente, locale de Bing según script de la consulta, desenrollado de enlaces Bing y `partial` honesto) | Ninguna |
 | `devto` | `dev` | API pública de Forem (artículos y comentarios) | Ninguna |
-| `youtube` | `yt` | Búsqueda de videos con `yt-dlp` + subtítulos VTT | Binario `yt-dlp` |
-| `podcasts` | `pod` | Búsqueda de podcasts largos con `yt-dlp` + destacados VTT con marca de tiempo | Binario `yt-dlp` |
+| `youtube` | `yt` | ⏱ Lento (`~30–100s`, timeout `120s`) — proyección compacta `yt-dlp --print` + subtítulos VTT top-3 | Binario `yt-dlp` |
+| `podcasts` | `pod` | ⏱ Lento (`~30–100s`, timeout `120s`) — proyección compacta `yt-dlp --print` + destacados VTT con marca de tiempo top-3 | Binario `yt-dlp` |
 | `stocktwits` | `st` | Stream público de símbolos + búsqueda de símbolos (filtro financiero, sentimiento Bullish/Bearish) | Ninguna |
-| `v2ex` | `v2` | Búsqueda full-text en SOV2EX + respuestas de V2EX | Ninguna |
-| `juejin` | `jj` | Búsqueda pública de Juejin + API de comentarios (ranking por engagement) | Ninguna |
-| `bilibili` | `bili` | Búsqueda pública de videos de Bilibili + API de respuestas (`pubdate` por ventana) | Ninguna |
+| `v2ex` | `v2` | Búsqueda full-text en SOV2EX + respuestas de V2EX (ranking mixto relevancia + engagement) | Ninguna |
+| `juejin` | `jj` | Búsqueda pública de Juejin + API de comentarios (ranking mixto relevancia + engagement) | Ninguna |
+| `bilibili` | `bili` | Búsqueda pública de videos de Bilibili + API de respuestas (`pubdate` por ventana, ranking mixto relevancia + engagement) | Ninguna |
 
 ### Tier 1 y Tier 2 — Cuenta gratuita / Credenciales opcionales (6 fuentes)
 
@@ -199,13 +253,12 @@ panseek adapter new my_source
 ## Referencia
 
 <details>
-<summary><strong>Comandos CLI, flags, formatos de salida y códigos de salida</strong></summary>
+<summary><strong>Subcomandos CLI y códigos de salida</strong></summary>
+
+Para consultar los flags de búsqueda y formatos de salida (`table`, `md`, `json`, `ndjson`), revisa **[Opciones CLI y formatos de salida](#opciones-cli-y-formatos-de-salida)** más arriba.
 
 ```bash
-panseek "query" [--sources web,hackernews] [--days 30] [--from YYYY-MM-DD --to YYYY-MM-DD]
-                [--limit 20] [--depth quick|default|deep]
-                [--format table|md|json|ndjson] [--output FILE]
-                [--timeout 30] [--concurrency 6] [--verbose]
+panseek "query" [flags...]
 panseek sources [--json]
 panseek doctor [--json]
 panseek setup [--sources list]
@@ -213,8 +266,6 @@ panseek auth <source>
 panseek adapter new <name>
 ```
 
-- **Ventana temporal**: Por defecto últimos 30 días en UTC (inclusivo). Sin flags de fecha, `arxiv` usa una ventana por defecto de 365 días; `--days` o `--from/--to` explícitos siempre prevalecen. `--days` y `--from/--to` son mutuamente excluyentes; `--from` y `--to` deben proporcionarse juntos.
-- **Formatos**: `table` (por defecto), `md`, `json` (`SearchReport` completo), `ndjson` (un objeto JSON por línea + línea final `_meta`).
 - **Códigos de salida**: `0` (al menos una fuente en `ok`, `no-results` o `partial`, o subcomandos exitosos), `2` (error de uso, configuración o plugin), `3` (todas las fuentes solicitadas fallaron o no están disponibles).
 
 </details>
@@ -254,7 +305,7 @@ Requiere **Node `20+`** y **`pnpm`**:
 
 ```bash
 pnpm install
-pnpm test        # 300+ tests offline con fixtures y contratos (cero tráfico de red)
+pnpm test        # 400+ tests offline con fixtures y contratos (cero tráfico de red)
 pnpm test:live   # pruebas manuales opcionales contra endpoints públicos
 pnpm typecheck   # tsc --noEmit estricto
 pnpm lint        # biome check .
