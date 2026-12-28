@@ -12,6 +12,7 @@
 *14ソースがAPIキー不要ですぐ使える · LLMなし · 誠実なソース別ステータス · Node &amp; Edge対応 TypeScript SDK*
 
 <p>
+  <a href="https://www.npmjs.com/package/panseek"><img alt="npm" src="https://img.shields.io/npm/v/panseek?style=flat-square" /></a>
   <a href="./LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-10B981?style=flat-square" /></a>
   <img alt="Node 20+" src="https://img.shields.io/badge/node-20%2B-339933?style=flat-square" />
   <img alt="14 Keyless Sources" src="https://img.shields.io/badge/keyless%20sources-14%20%2F%2020-0284C7?style=flat-square" />

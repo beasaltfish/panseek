@@ -12,6 +12,7 @@
 *14 个数据源零 API Key 开箱即用 · 零 LLM · 诚实分源状态 · Node 与 Edge 双入口 TypeScript SDK*
 
 <p>
+  <a href="https://www.npmjs.com/package/panseek"><img alt="npm" src="https://img.shields.io/npm/v/panseek?style=flat-square" /></a>
   <a href="./LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-10B981?style=flat-square" /></a>
   <img alt="Node 20+" src="https://img.shields.io/badge/node-20%2B-339933?style=flat-square" />
   <img alt="14 个免 Key 源" src="https://img.shields.io/badge/免%20Key%20数据源-14%20%2F%2020-0284C7?style=flat-square" />
