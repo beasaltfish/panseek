@@ -33,6 +33,7 @@ export interface RunOptions {
   overallTimeoutMs?: number; // default 120_000
   concurrency?: number; // default 6
   sourceWeights?: Record<string, number>;
+  signal?: AbortSignal; // optional caller cancellation signal
 }
 
 export interface RunDeps {
@@ -112,6 +113,7 @@ export async function runSearch(
 
   const activeControllers = new Set<AbortController>();
   let overallExpired = false;
+  let externalAborted = false;
   const overallTimer = setTimeout(() => {
     overallExpired = true;
     for (const controller of activeControllers) {
@@ -119,9 +121,36 @@ export async function runSearch(
     }
   }, overallTimeoutMs);
 
+  const onExternalAbort = () => {
+    externalAborted = true;
+    for (const controller of activeControllers) {
+      controller.abort("cancelled");
+    }
+  };
+  if (options.signal) {
+    if (options.signal.aborted) {
+      externalAborted = true;
+    } else {
+      options.signal.addEventListener("abort", onExternalAbort, { once: true });
+    }
+  }
+
   const outcomes: Array<AdapterOutcome | undefined> = new Array(adapters.length);
 
   const runAdapter = async (adapter: Adapter): Promise<AdapterOutcome> => {
+    if (externalAborted) {
+      return {
+        items: [],
+        status: {
+          source: adapter.name,
+          state: "timeout",
+          attempted: false,
+          itemCount: 0,
+          detail: "aborted by caller",
+        },
+      };
+    }
+
     if (overallExpired) {
       return {
         items: [],
@@ -148,6 +177,19 @@ export async function runSearch(
           state: "skipped-unconfigured",
           attempted: false,
           detail: redact(describeMissing(readiness), deps.config),
+        },
+      };
+    }
+
+    if (externalAborted) {
+      return {
+        items: [],
+        status: {
+          source: adapter.name,
+          state: "timeout",
+          attempted: false,
+          itemCount: 0,
+          detail: "aborted by caller",
         },
       };
     }
@@ -263,7 +305,9 @@ export async function runSearch(
         const detail =
           controller.signal.reason === "overall"
             ? formatOverallTimeoutDetail(overallTimeoutMs)
-            : `timed out after ${timeoutMs}ms`;
+            : controller.signal.reason === "cancelled"
+              ? "aborted by caller"
+              : `timed out after ${timeoutMs}ms`;
         return {
           items: [],
           status: {
@@ -312,6 +356,7 @@ export async function runSearch(
     await Promise.all(workers);
   } finally {
     clearTimeout(overallTimer);
+    options.signal?.removeEventListener("abort", onExternalAbort);
   }
 
   const sources: Record<string, SourceStatus> = {};

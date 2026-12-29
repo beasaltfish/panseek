@@ -212,4 +212,57 @@ describe("runSearch", () => {
       expect(seenBad).toBe("2026-11-21");
     }
   });
+
+  it("aborts in-flight adapters immediately when external options.signal aborts", async () => {
+    let adapterAborted = false;
+    const ac = new AbortController();
+    const reg = createRegistry([
+      make("slow", async (ctx) => {
+        await new Promise<void>((_, reject) => {
+          const timer = setTimeout(() => reject(new Error("should have been aborted")), 5_000);
+          ctx.signal.addEventListener(
+            "abort",
+            () => {
+              adapterAborted = true;
+              clearTimeout(timer);
+              reject(new Error("aborted"));
+            },
+            { once: true },
+          );
+        });
+        return { items: [], status: { source: "slow", state: "no-results", attempted: true } };
+      }),
+    ]);
+
+    const runPromise = runSearch(reg, { ...base, sources: ["slow"], signal: ac.signal }, deps());
+    setTimeout(() => ac.abort("user-cancelled"), 15);
+    const report = await runPromise;
+
+    expect(adapterAborted).toBe(true);
+    expect(report.sources.slow).toMatchObject({
+      state: "timeout",
+      attempted: true,
+      detail: "aborted by caller",
+    });
+  });
+
+  it("skips adapters without calling them when options.signal is already aborted", async () => {
+    let called = false;
+    const ac = new AbortController();
+    ac.abort("pre-aborted");
+    const reg = createRegistry([
+      make("a", async () => {
+        called = true;
+        return { items: [item("a")], status: { source: "a", state: "ok", attempted: true } };
+      }),
+    ]);
+
+    const report = await runSearch(reg, { ...base, sources: ["a"], signal: ac.signal }, deps());
+    expect(called).toBe(false);
+    expect(report.sources.a).toMatchObject({
+      state: "timeout",
+      attempted: false,
+      detail: "aborted by caller",
+    });
+  });
 });

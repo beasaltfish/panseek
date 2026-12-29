@@ -259,12 +259,27 @@ panseek adapter new my_source
 
 ```bash
 panseek "query" [flags...]
+panseek search "query" [flags...]   # 显式子命令（可无歧义搜索 mcp、doctor 等保留词）
+panseek mcp                         # 启动本地 stdio MCP Server（兼容 2026-07-28 与 2025-11-25 旧代握手）
 panseek sources [--json]
 panseek doctor [--json]
 panseek setup [--sources list]
 panseek auth <source>
 panseek adapter new <name>
 ```
+
+- **本地 MCP Server（`panseek mcp`）**：
+  ```json
+  {
+    "mcpServers": {
+      "panseek": {
+        "command": "npx",
+        "args": ["-y", "panseek", "mcp"]
+      }
+    }
+  }
+  ```
+  暴露 `panseek_search`（只读多源搜索，支持 `md`/`json`，默认 `limit: 10`）与 `panseek_sources`（列出数据源、用途说明、别名与就绪状态）。每次调用轻量重读 `~/.config/panseek/.env` 与 `config.json`。
 
 - **退出码**：
   - `0` — 至少有一个请求的源以 `ok`、`no-results` 或 `partial` 结束（`--help`、`--version`、`sources`、`doctor`、`setup`、`auth`、`adapter new` 成功时也为 `0`）。

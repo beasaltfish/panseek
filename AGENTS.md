@@ -11,8 +11,10 @@
 
 ## Repository Layout
 - `src/index.ts` — Node default library entry (`panseek`), loads `~/.config/panseek` config, plugins, PATH binary probe, service probe, and browser-cookie reader when omitted
-- `src/bin.ts` — CLI executable entry (`#!/usr/bin/env node`), wires real Node `CliPlatform` into `runCli`
-- `src/cli.ts` — testable CLI commands (`search`, `sources`, `doctor`, `setup`, `auth`, `adapter new`), flag parsing, exit-code, and output logic
+- `src/bin.ts` — CLI executable entry (`#!/usr/bin/env node`), constructs shared `AppRuntime`, fast-paths `panseek mcp` to `runMcpServer`, otherwise wires `CliPlatform` into `runCli`
+- `src/app.ts` — shared Commander-free application layer (`AppRuntime`, config loading, plugin cache, registry builder, source resolution, `listSourceStatuses`, `executeSearch`) consumed as peers by `src/cli.ts` and `src/mcp.ts`
+- `src/mcp.ts` — local stdio MCP server (`@modelcontextprotocol/server` v2, dual-era `2026-07-28` + `2025-11-25` legacy compatible), exposes `panseek_search` and `panseek_sources`, redirects `console` to redacted `stderr`
+- `src/cli.ts` — testable CLI commands (`search`, `sources`, `doctor`, `setup`, `auth`, `adapter new`, `mcp` help), flag parsing, exit-code, and output logic
 - `src/core/` — runtime-agnostic core (`index.ts`, `types.ts`, `window.ts`, `config.ts`, `http.ts`, `registry.ts`, `runner.ts`, `pacing.ts`, `websearch.ts`, `normalize.ts`, `rank.ts`, `output.ts`, `wizard.ts`)
 - `src/platform/` — Node-only helpers (`node-config.ts`, `binaries.ts`, `exec.ts`, `services.ts`, `env-file.ts`, `browser-cookies.ts`, `plugins.ts`, `scaffold.ts`, `tty.ts`)
 - `src/adapters/` — 20 built-in v1 adapters registered in `index.ts`:
@@ -30,7 +32,7 @@
 - Package manager: **pnpm only**. Do not reference or use Bun.
 - Exports: `.` (`panseek`, Node default) and `./core` (`panseek/core`, zero-`node:*` pure/Edge usage).
 - No LLM, no telemetry, read-only against platforms.
-- `src/core/*` and `src/adapters/*` must not import `node:*`. Import HTML parsing from `cheerio/slim` (never full `cheerio`). Enforced by `tests/core/boundary.test.ts`. Adapters needing Node must declare `runtime: "node"`.
+- `src/core/*` and `src/adapters/*` must not import `node:*` or `@modelcontextprotocol/*`. Import HTML parsing from `cheerio/slim` (never full `cheerio`). Enforced by `tests/core/boundary.test.ts`. Adapters needing Node must declare `runtime: "node"`.
 - Node-only code lives in `src/platform/*`, `src/index.ts`, and `src/bin.ts`.
 - Time window: default last 30 days UTC (`since = today - 30d`, `until = today`, inclusive). `--days N` or `--from/--to` (given together, mutually exclusive with `--days`). When no date flags are passed, an adapter may declare `defaultLookbackDays` to widen its own effective lookback (`arxiv`: `365` days); explicit `--days` / `--from --to` always wins and `SearchReport.window` reports the requested window. Structured feeds drop undated items; web search adapters keep undated items with `metadata.dateUnknown = true` when `since <= today && today <= until`.
 - Defaults: `limit = 20`, `depth = "default"`, per-adapter timeout (`--timeout` > `config.json` `timeouts` > `adapter.defaultTimeoutMs` > `30_000ms`), overall budget `120_000ms`, `concurrency = 6`.

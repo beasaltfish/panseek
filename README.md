@@ -259,12 +259,27 @@ For search flags and output formats (`table`, `md`, `json`, `ndjson`), see **[CL
 
 ```bash
 panseek "query" [flags...]
+panseek search "query" [flags...]   # explicit form (safe for reserved words like "mcp", "doctor")
+panseek mcp                         # start local stdio MCP server (2026-07-28 + 2025-11-25 legacy)
 panseek sources [--json]
 panseek doctor [--json]
 panseek setup [--sources list]
 panseek auth <source>
 panseek adapter new <name>
 ```
+
+- **Local MCP Server (`panseek mcp`)**:
+  ```json
+  {
+    "mcpServers": {
+      "panseek": {
+        "command": "npx",
+        "args": ["-y", "panseek", "mcp"]
+      }
+    }
+  }
+  ```
+  Exposes `panseek_search` (read-only multi-source search with `md`/`json` output, default `limit: 10`) and `panseek_sources` (registered sources, descriptions, aliases, and readiness). Hot-reloads `~/.config/panseek/.env` and `config.json` per call.
 
 - **Exit codes**:
   - `0` — at least one requested source ended in `ok`, `no-results`, or `partial` (also `--help`, `--version`, `sources`, `doctor`, `setup`, `auth`, `adapter new`).

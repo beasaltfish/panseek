@@ -39,6 +39,7 @@ function isForbiddenSpecifier(spec) {
   if (spec.startsWith("node:")) return true;
   if (nodeBuiltins.has(spec)) return true;
   if (spec === "cheerio") return true;
+  if (spec === "@modelcontextprotocol/server" || spec.startsWith("@modelcontextprotocol/")) return true;
   return false;
 }
 

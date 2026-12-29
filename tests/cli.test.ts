@@ -798,4 +798,52 @@ describe("runCli", () => {
     ).toBe(0);
     expect(seen[2]).toBe("2026-12-01");
   });
+
+  it("supports explicit search subcommand including reserved subcommand names", async () => {
+    const seenQueries: string[] = [];
+    const echo: Adapter = {
+      name: "echo",
+      displayName: "Echo",
+      description: "Echo",
+      tier: 0,
+      requirements: {},
+      search: async (ctx) => {
+        seenQueries.push(ctx.query);
+        return {
+          items: [
+            {
+              source: "echo",
+              id: ctx.query,
+              url: `https://echo.test/${ctx.query}`,
+              title: ctx.query,
+              snippet: "ok",
+            },
+          ],
+          status: { source: "echo", state: "ok", attempted: true },
+        };
+      },
+    };
+
+    for (const q of ["mcp", "doctor", "sources", "search"]) {
+      const p = makePlatform({ adapters: [echo] });
+      expect(await runCli(["search", q, "--sources", "echo", "--format", "json"], p.platform)).toBe(0);
+      expect(JSON.parse(p.getOut()).query).toBe(q);
+    }
+    expect(seenQueries).toEqual(["mcp", "doctor", "sources", "search"]);
+  });
+
+  it("shows mcp help cleanly via --help and mcp --help", async () => {
+    const pRoot = makePlatform({ adapters: noNetworkAdapters });
+    expect(await runCli(["--help"], pRoot.platform)).toBe(0);
+    expect(pRoot.getOut()).toContain("mcp");
+    expect(pRoot.getOut()).toContain("search");
+
+    const pMcp = makePlatform({ adapters: noNetworkAdapters });
+    expect(await runCli(["mcp", "--help"], pMcp.platform)).toBe(0);
+    expect(pMcp.getOut()).toContain("stdio MCP server");
+
+    const pDirect = makePlatform({ adapters: noNetworkAdapters });
+    expect(await runCli(["mcp"], pDirect.platform)).toBe(2);
+    expect(pDirect.getErr()).toContain("panseek search mcp");
+  });
 });
