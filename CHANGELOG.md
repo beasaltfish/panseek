@@ -7,6 +7,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-29
+
+### Added
+
+- **Local stdio MCP Server (`panseek mcp`)**:
+  - Built on official `@modelcontextprotocol/server` v2 with dual-era support (`2026-07-28` stateless + `2025-11-25` legacy handshake via `serveStdio(..., { legacy: "serve" })`).
+  - Exposes read-only tools `panseek_search` (`md`/`json` output, default `limit: 10`, `timeout` override, 45s default overall MCP budget, `isError: true` when all requested sources fail, full secret redaction, and `AbortSignal` cancellation propagation) and `panseek_sources` (names, descriptions, aliases, tiers, and readiness).
+  - Hot-reloads `~/.config/panseek/.env` and `config.json` per tool call with plugin specifier caching, redirects `console.*` to redacted `stderr` to protect `stdout`, and prints a helpful TTY hint if invoked interactively.
+- **Explicit `panseek search <query>` subcommand**: allows unambiguous searching for words that match CLI subcommands (e.g. `panseek search mcp`, `panseek search doctor`) while keeping the `panseek <query>` shortcut.
+- **Shared application layer (`src/app.ts`)** consumed as peers by `src/cli.ts` and `src/mcp.ts`, plus optional caller `signal?: AbortSignal` cancellation support in `runSearch` (`src/core/runner.ts`).
+
+### Changed
+
+- Upgraded `zod` to v4 (`^4.6.7`) and added `@modelcontextprotocol/server` (`^2.6.0`), while keeping `panseek/core` Edge-safe with boundary enforcement against `@modelcontextprotocol/*` imports.
+- Documented CLI flags, output formats, slow-source performance tips, `panseek search`, and `panseek mcp` across all 5 READMEs (`en`, `zh-CN`, `ja`, `ko`, `es`).
+
+### Fixed
+
+- Improved search relevance, Juejin article ID handling, CJK display-width alignment in `table` output, and `yt-dlp` output parsing.
+
 ## [0.1.1] - 2026-12-27
 
 ### Changed

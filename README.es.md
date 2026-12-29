@@ -259,12 +259,27 @@ Para consultar los flags de búsqueda y formatos de salida (`table`, `md`, `json
 
 ```bash
 panseek "query" [flags...]
+panseek search "query" [flags...]   # forma explícita (segura para palabras reservadas como "mcp" o "doctor")
+panseek mcp                         # inicia servidor MCP local por stdio (compatible con 2026-07-28 y 2025-11-25)
 panseek sources [--json]
 panseek doctor [--json]
 panseek setup [--sources list]
 panseek auth <source>
 panseek adapter new <name>
 ```
+
+- **Servidor MCP local (`panseek mcp`)**:
+  ```json
+  {
+    "mcpServers": {
+      "panseek": {
+        "command": "npx",
+        "args": ["-y", "panseek", "mcp"]
+      }
+    }
+  }
+  ```
+  Expone `panseek_search` (búsqueda multifuente de solo lectura con salida `md`/`json` y `limit: 10` por defecto) y `panseek_sources` (fuentes registradas, descripciones, alias y disponibilidad). Recarga `~/.config/panseek/.env` y `config.json` en cada llamada.
 
 - **Códigos de salida**: `0` (al menos una fuente en `ok`, `no-results` o `partial`, o subcomandos exitosos), `2` (error de uso, configuración o plugin), `3` (todas las fuentes solicitadas fallaron o no están disponibles).
 

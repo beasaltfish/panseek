@@ -259,12 +259,27 @@ panseek adapter new my_source
 
 ```bash
 panseek "query" [flags...]
+panseek search "query" [flags...]   # 명시적 검색 서브커맨드 (mcp·doctor 같은 예약어 검색에 안전)
+panseek mcp                         # 로컬 stdio MCP 서버 실행 (2026-07-28 + 2025-11-25 호환)
 panseek sources [--json]
 panseek doctor [--json]
 panseek setup [--sources list]
 panseek auth <source>
 panseek adapter new <name>
 ```
+
+- **로컬 MCP 서버 (`panseek mcp`)**:
+  ```json
+  {
+    "mcpServers": {
+      "panseek": {
+        "command": "npx",
+        "args": ["-y", "panseek", "mcp"]
+      }
+    }
+  }
+  ```
+  읽기 전용 `panseek_search`(`md`/`json` 출력, 기본 `limit: 10`)와 `panseek_sources`(등록된 소스, 설명, 별칭, 준비 상태)를 제공합니다. 호출마다 `~/.config/panseek/.env`와 `config.json`을 가볍게 다시 읽습니다.
 
 - **종료 코드**: `0`(최소 1개 소스가 `ok`/`no-results`/`partial` 또는 서브커맨드 성공), `2`(사용법·설정·플러그인 오류), `3`(모든 요청 소스 실패 또는 사용 불가).
 

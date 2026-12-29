@@ -259,12 +259,27 @@ panseek adapter new my_source
 
 ```bash
 panseek "query" [flags...]
+panseek search "query" [flags...]   # 明示的な検索サブコマンド（mcp・doctor などの予約語検索に安全）
+panseek mcp                         # ローカル stdio MCP サーバーを起動（2026-07-28 + 2025-11-25 互換）
 panseek sources [--json]
 panseek doctor [--json]
 panseek setup [--sources list]
 panseek auth <source>
 panseek adapter new <name>
 ```
+
+- **ローカル MCP サーバー（`panseek mcp`）**:
+  ```json
+  {
+    "mcpServers": {
+      "panseek": {
+        "command": "npx",
+        "args": ["-y", "panseek", "mcp"]
+      }
+    }
+  }
+  ```
+  読み取り専用の `panseek_search`（`md`/`json` 出力、デフォルト `limit: 10`）と `panseek_sources`（登録済みソース・説明・エイリアス・準備状態）を公開します。呼び出しごとに `~/.config/panseek/.env` と `config.json` を軽量リロードします。
 
 - **終了コード**: `0`（1つ以上のソースが `ok`/`no-results`/`partial`、またはヘルプ・サブコマンド成功）、`2`（引数・設定・プラグインエラー）、`3`（全ソースが利用不可または失敗）。
 
