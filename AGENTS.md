@@ -47,3 +47,8 @@
 ## Adding an adapter
 - Add `src/adapters/<name>/index.ts` and register it in `src/adapters/index.ts`; never edit core dispatch.
 - Include fixture-based tests in `tests/` (no live network in CI).
+
+## Releasing
+- Do not auto-release on every push. npm publishing runs in `.github/workflows/release.yml` only when pushing a `v*.*.*` tag whose version matches `package.json`.
+- Whenever a commit/push includes changes under `src/` or runtime dependencies in `package.json`, proactively ask the user whether to bump and publish a new npm version.
+- Release checklist: bump `version` in `package.json`, add a dated section in `CHANGELOG.md`, verify `pnpm lint && pnpm typecheck && pnpm test && pnpm build && pnpm check:edge`, commit as `chore(release): vX.Y.Z`, tag `vX.Y.Z`, and run `git push origin main vX.Y.Z`.
