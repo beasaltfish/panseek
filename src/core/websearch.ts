@@ -443,7 +443,7 @@ function buildPaidRequest(
         },
         body: JSON.stringify({
           q: effectiveQuery,
-          num: count,
+          num: Math.max(1, Math.min(10, count)),
         }),
         signal,
       },

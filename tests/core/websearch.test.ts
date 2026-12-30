@@ -341,6 +341,25 @@ describe("paid web backends and webBackend selection", () => {
     });
   });
 
+  it("clamps Serper num parameter between 1 and 10", async () => {
+    const seenNums: unknown[] = [];
+    const ws = createWebSearch({
+      config: { SERPER_API_KEY: "serper-secret-789" },
+      fetch: (async (_url: string | URL, init?: RequestInit) => {
+        const body = JSON.parse(String(init?.body ?? "{}")) as Record<string, unknown>;
+        seenNums.push(body.num);
+        return jsonRes({
+          organic: [{ title: "R", link: "https://serper.example/1", snippet: "s" }],
+        });
+      }) as typeof fetch,
+      sleep: async () => {},
+    });
+
+    await ws("panseek", { count: 20 });
+    await ws("panseek", { count: 0 });
+    expect(seenNums).toEqual([10, 1]);
+  });
+
   it("queries Parallel API and parses excerpts", async () => {
     let seenUrl = "";
     let seenHeaders: Headers | undefined;
