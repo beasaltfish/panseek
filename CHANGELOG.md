@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.2] - 2026-12-31
+
+### Fixed
+
+- Gracefully fall back to `process.env` and empty `AppConfig` when sandboxed hosts (such as desktop MCP clients) deny reading `~/.config/panseek/.env` or `config.json` with `EPERM` or `EACCES`.
+
 ## [0.2.1] - 2026-12-30
 
 ### Fixed

@@ -5,10 +5,12 @@ import dotenv from "dotenv";
 import { type ConfigLayer, parseAppConfig } from "../core/config.js";
 import type { AppConfig } from "../core/types.js";
 
-function isEnoent(err: unknown): boolean {
-  return (
-    typeof err === "object" && err !== null && "code" in err && (err as { code?: unknown }).code === "ENOENT"
-  );
+const IGNORABLE_READ_ERROR_CODES = new Set(["ENOENT", "EPERM", "EACCES"]);
+
+function isIgnorableReadError(err: unknown): boolean {
+  const code =
+    typeof err === "object" && err !== null && "code" in err ? (err as { code?: unknown }).code : undefined;
+  return typeof code === "string" && IGNORABLE_READ_ERROR_CODES.has(code);
 }
 
 export function configDir(env: Record<string, string | undefined> = process.env): string {
@@ -25,12 +27,14 @@ export function configDir(env: Record<string, string | undefined> = process.env)
   return join(homedir(), ".config", "panseek");
 }
 
-function readDotenv(dotenvPath: string): Record<string, string> {
+type ReadTextFile = (path: string, encoding: "utf8") => string;
+
+function readDotenv(dotenvPath: string, readText: ReadTextFile): Record<string, string> {
   let content: string;
   try {
-    content = readFileSync(dotenvPath, "utf8");
+    content = readText(dotenvPath, "utf8");
   } catch (err) {
-    if (isEnoent(err)) {
+    if (isIgnorableReadError(err)) {
       return {};
     }
     throw err;
@@ -45,12 +49,12 @@ function readDotenv(dotenvPath: string): Record<string, string> {
   return dotenv.parse(normalized);
 }
 
-function readAppConfig(configPath: string): AppConfig {
+function readAppConfig(configPath: string, readText: ReadTextFile): AppConfig {
   let content: string;
   try {
-    content = readFileSync(configPath, "utf8");
+    content = readText(configPath, "utf8");
   } catch (err) {
-    if (isEnoent(err)) {
+    if (isIgnorableReadError(err)) {
       return {};
     }
     throw err;
@@ -72,19 +76,26 @@ function readAppConfig(configPath: string): AppConfig {
   }
 }
 
-export function loadNodeConfig(opts: { env?: Record<string, string | undefined>; configDir?: string } = {}): {
+export function loadNodeConfig(
+  opts: {
+    env?: Record<string, string | undefined>;
+    configDir?: string;
+    readFile?: ReadTextFile;
+  } = {},
+): {
   envLayers: ConfigLayer[];
   appConfig: AppConfig;
 } {
   const env = opts.env ?? process.env;
   const dir = opts.configDir ?? configDir(env);
+  const readText: ReadTextFile = opts.readFile ?? readFileSync;
 
-  const parsedDotenv = readDotenv(join(dir, ".env"));
+  const parsedDotenv = readDotenv(join(dir, ".env"), readText);
   const envLayers: ConfigLayer[] = [
     { name: ".env", values: parsedDotenv },
     { name: "env", values: env },
   ];
 
-  const appConfig = readAppConfig(join(dir, "config.json"));
+  const appConfig = readAppConfig(join(dir, "config.json"), readText);
   return { envLayers, appConfig };
 }

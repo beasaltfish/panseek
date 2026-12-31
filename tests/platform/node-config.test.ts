@@ -55,4 +55,39 @@ describe("loadNodeConfig", () => {
     expect(configDir({ PANSEEK_CONFIG_DIR: "~/custom-panseek" })).toBe(join(homedir(), "custom-panseek"));
     expect(configDir({ PANSEEK_CONFIG_DIR: "   " })).toBe(join(homedir(), ".config", "panseek"));
   });
+  it("falls back to process env when sandboxed hosts deny reading .env or config.json (EPERM / EACCES)", () => {
+    for (const code of ["EPERM", "EACCES"] as const) {
+      const readFile = (filePath: string): string => {
+        const err = new Error(
+          `${code}: operation not permitted, open '${filePath}'`,
+        ) as NodeJS.ErrnoException;
+        err.code = code;
+        throw err;
+      };
+      const { envLayers, appConfig } = loadNodeConfig({
+        configDir: "/Users/example/.config/panseek",
+        env: { SERPER_API_KEY: "from-process-env" },
+        readFile,
+      });
+      expect(envLayers).toEqual([
+        { name: ".env", values: {} },
+        { name: "env", values: { SERPER_API_KEY: "from-process-env" } },
+      ]);
+      expect(appConfig).toEqual({});
+    }
+  });
+  it("still rethrows non-permission filesystem errors such as EISDIR", () => {
+    const readFile = (): string => {
+      const err = new Error("EISDIR: illegal operation on a directory") as NodeJS.ErrnoException;
+      err.code = "EISDIR";
+      throw err;
+    };
+    expect(() =>
+      loadNodeConfig({
+        configDir: "/Users/example/.config/panseek",
+        env: {},
+        readFile,
+      }),
+    ).toThrow(/EISDIR/);
+  });
 });
